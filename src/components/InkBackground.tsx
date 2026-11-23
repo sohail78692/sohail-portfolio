@@ -16,10 +16,12 @@ import { cn } from "@/lib/utils";
 export interface InkBackgroundProps {
   /** The headline written in ink. It bleeds when stirred and gathers again. */
   text?: string;
-  /** Custom font family for the ink text (e.g. 'Playfair Display', 'Syne', 'Cinzel') */
+  /** Custom font family for the ink text (e.g. 'Bricolage Grotesque', 'Geist', 'Outfit') */
   fontFamily?: string;
-  /** Font weight for the mask (default: 700) */
+  /** Font weight for the mask (default: 800) */
   fontWeight?: string | number;
+  /** Vertical center position as a fraction of screen height (e.g. 0.46) */
+  centerRatio?: number;
   /**
    * Color of the ink a click drops. Leave it out for the same ink as the
    * headline.
@@ -585,9 +587,9 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
 }
 
 /** Where the headline sits: centre line as a share of the height, and size. */
-function headline(width: number, height: number) {
-  const size = Math.max(44, Math.min(width * 0.13, height * 0.24, 140));
-  return { size, center: height * 0.35 };
+function headline(width: number, height: number, centerRatio = 0.46) {
+  const size = Math.max(48, Math.min(width * 0.11, height * 0.17, 125));
+  return { size, center: height * centerRatio };
 }
 
 /** Writes the headline into a canvas as soft white letters on black. */
@@ -597,7 +599,8 @@ function drawMask(
   width: number,
   height: number,
   font: string,
-  weight: string | number = 700
+  weight: string | number = 800,
+  centerRatio = 0.46
 ) {
   const scale = DYE / Math.min(width, height);
   canvas.width = Math.round(width * scale);
@@ -606,7 +609,7 @@ function drawMask(
   if (!ctx) {
     return;
   }
-  const { size, center } = headline(width, height);
+  const { size, center } = headline(width, height, centerRatio);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = "black";
   ctx.fillRect(0, 0, width, height);
@@ -621,9 +624,10 @@ function drawMask(
 }
 
 export default function InkBackground({
-  text = "Sohail Akhtar",
-  fontFamily = "'Playfair Display', serif",
-  fontWeight = 700,
+  text = "SOHAIL AKHTAR",
+  fontFamily = "'Bricolage Grotesque', sans-serif",
+  fontWeight = 800,
+  centerRatio = 0.46,
   accent = "#f59e0b",
   children,
   interactive = true,
@@ -707,10 +711,11 @@ export default function InkBackground({
         width,
         height,
         fontFamily || getComputedStyle(root).fontFamily,
-        fontWeight
+        fontWeight,
+        centerRatio
       );
       fluid.setMask(maskCanvas);
-      const { size, center } = headline(width, height);
+      const { size, center } = headline(width, height, centerRatio);
       setContentTop(center + size * 0.62);
       // Reduced motion: the letters, already gathered, and no flow.
       fluid.step(1 / 60, reduceMotion ? 1 : 0);
@@ -719,7 +724,7 @@ export default function InkBackground({
 
     // Ink drops land around the letters and the headline pulls them in.
     const bloom = () => {
-      const { size, center } = headline(width, height);
+      const { size, center } = headline(width, height, centerRatio);
       const y = 1 - center / height;
       for (let i = 0; i < 9; i++) {
         const x = 0.2 + (0.6 * (i + Math.random() * 0.6)) / 9;
@@ -916,7 +921,7 @@ export default function InkBackground({
       root.removeEventListener("pointercancel", onUp);
       fluid.destroy();
     };
-  }, [text, accent, interactive, fontFamily, fontWeight]);
+  }, [text, accent, interactive, fontFamily, fontWeight, centerRatio]);
 
   return (
     <div

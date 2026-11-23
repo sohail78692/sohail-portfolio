@@ -4,29 +4,34 @@ import InkBackground from './components/InkBackground';
 
 const FONT_PRESETS = [
   {
-    name: 'Playfair Display',
-    fontFamily: "'Playfair Display', Georgia, serif",
-    fontWeight: 700,
-  },
-  {
-    name: 'Syne',
-    fontFamily: "'Syne', sans-serif",
+    name: 'Bricolage Grotesque',
+    fontFamily: "'Bricolage Grotesque', sans-serif",
     fontWeight: 800,
+    text: 'SOHAIL AKHTAR',
   },
   {
-    name: 'Cinzel',
-    fontFamily: "'Cinzel', Georgia, serif",
-    fontWeight: 700,
+    name: 'Geist',
+    fontFamily: "'Geist', sans-serif",
+    fontWeight: 800,
+    text: 'SOHAIL AKHTAR',
   },
   {
-    name: 'Space Grotesk',
-    fontFamily: "'Space Grotesk', sans-serif",
-    fontWeight: 700,
+    name: 'Outfit',
+    fontFamily: "'Outfit', sans-serif",
+    fontWeight: 800,
+    text: 'SOHAIL AKHTAR',
+  },
+  {
+    name: 'Plus Jakarta Sans',
+    fontFamily: "'Plus Jakarta Sans', sans-serif",
+    fontWeight: 800,
+    text: 'SOHAIL AKHTAR',
   },
   {
     name: 'JetBrains Mono',
     fontFamily: "'JetBrains Mono', monospace",
     fontWeight: 700,
+    text: 'SOHAIL AKHTAR',
   },
 ];
 
@@ -203,9 +208,10 @@ export default function App() {
       <div className="absolute inset-0 z-0">
         <InkBackground
           key={activeFont.name}
-          text="Sohail Akhtar"
+          text={activeFont.text}
           fontFamily={activeFont.fontFamily}
           fontWeight={activeFont.fontWeight}
+          centerRatio={0.46}
           accent="#f59e0b"
           className="h-full w-full bg-[#07080c]"
         />
