@@ -16,12 +16,14 @@ import { cn } from "@/lib/utils";
 export interface InkBackgroundProps {
   /** The headline written in ink. It bleeds when stirred and gathers again. */
   text?: string;
-  /** Custom font family for the ink text (e.g. 'Bricolage Grotesque', 'Geist', 'Outfit') */
+  /** Custom font family for the ink text (e.g. 'Bebas Neue', 'Outfit') */
   fontFamily?: string;
-  /** Font weight for the mask (default: 800) */
+  /** Font weight for the mask (default: 400) */
   fontWeight?: string | number;
-  /** Vertical center position as a fraction of screen height (e.g. 0.46) */
+  /** Vertical center position as a fraction of screen height (e.g. 0.42) */
   centerRatio?: number;
+  /** Scale multiplier for font size (default: 1.0) */
+  sizeScale?: number;
   /**
    * Color of the ink a click drops. Leave it out for the same ink as the
    * headline.
@@ -587,8 +589,9 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
 }
 
 /** Where the headline sits: centre line as a share of the height, and size. */
-function headline(width: number, height: number, centerRatio = 0.44) {
-  const size = Math.max(38, Math.min(width * 0.095, height * 0.15, 105));
+function headline(width: number, height: number, centerRatio = 0.42, sizeScale = 1.0) {
+  const baseSize = Math.max(64, Math.min(width * 0.16, height * 0.25, 200));
+  const size = Math.round(baseSize * sizeScale);
   return { size, center: height * centerRatio };
 }
 
@@ -600,7 +603,8 @@ function drawMask(
   height: number,
   font: string,
   weight: string | number = 400,
-  centerRatio = 0.44
+  centerRatio = 0.42,
+  sizeScale = 1.0
 ) {
   const scale = DYE / Math.min(width, height);
   canvas.width = Math.round(width * scale);
@@ -609,7 +613,7 @@ function drawMask(
   if (!ctx) {
     return;
   }
-  const { size, center } = headline(width, height, centerRatio);
+  const { size, center } = headline(width, height, centerRatio, sizeScale);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = "black";
   ctx.fillRect(0, 0, width, height);
@@ -620,16 +624,16 @@ function drawMask(
   let finalSize = size;
   ctx.font = `${weight} ${finalSize}px ${font}`;
   const measured = ctx.measureText(text).width;
-  const maxAvailable = width * 0.86;
+  const maxAvailable = width * 0.94;
   if (measured > maxAvailable) {
-    finalSize = Math.max(28, Math.floor(finalSize * (maxAvailable / measured)));
+    finalSize = Math.max(38, Math.floor(finalSize * (maxAvailable / measured)));
     ctx.font = `${weight} ${finalSize}px ${font}`;
   }
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   // A gentle soft edge so the ink bleeds naturally
-  ctx.filter = `blur(${Math.max(1, finalSize * 0.01)}px)`;
+  ctx.filter = `blur(${Math.max(1.2, finalSize * 0.009)}px)`;
   ctx.fillStyle = "white";
   ctx.fillText(text, width / 2, center);
 }
@@ -638,7 +642,8 @@ export default function InkBackground({
   text = "SOHAIL AKHTAR",
   fontFamily = "'Bebas Neue', sans-serif",
   fontWeight = 400,
-  centerRatio = 0.44,
+  centerRatio = 0.42,
+  sizeScale = 1.25,
   accent = "#f59e0b",
   children,
   interactive = true,
@@ -723,10 +728,11 @@ export default function InkBackground({
         height,
         fontFamily || getComputedStyle(root).fontFamily,
         fontWeight,
-        centerRatio
+        centerRatio,
+        sizeScale
       );
       fluid.setMask(maskCanvas);
-      const { size, center } = headline(width, height, centerRatio);
+      const { size, center } = headline(width, height, centerRatio, sizeScale);
       setContentTop(center + size * 0.62);
       // Reduced motion: the letters, already gathered, and no flow.
       fluid.step(1 / 60, reduceMotion ? 1 : 0);
@@ -735,7 +741,7 @@ export default function InkBackground({
 
     // Ink drops land around the letters and the headline pulls them in.
     const bloom = () => {
-      const { size, center } = headline(width, height, centerRatio);
+      const { size, center } = headline(width, height, centerRatio, sizeScale);
       const y = 1 - center / height;
       for (let i = 0; i < 9; i++) {
         const x = 0.2 + (0.6 * (i + Math.random() * 0.6)) / 9;
@@ -932,7 +938,7 @@ export default function InkBackground({
       root.removeEventListener("pointercancel", onUp);
       fluid.destroy();
     };
-  }, [text, accent, interactive, fontFamily, fontWeight, centerRatio]);
+  }, [text, accent, interactive, fontFamily, fontWeight, centerRatio, sizeScale]);
 
   return (
     <div
