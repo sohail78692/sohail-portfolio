@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { AnimatedGridPattern } from './components/AnimatedGridPattern';
+import Ferrofluid from './components/Ferrofluid';
 
 const REACTION_FRAMES = [
   'react_happy.png',
@@ -151,19 +152,39 @@ export default function App() {
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#07080c] flex flex-col justify-end items-center select-none font-sans">
       
+      {/* React Bits Ferrofluid Interactive WebGL2 Fluid Layer */}
+      <div className="absolute inset-0 z-0">
+        <Ferrofluid
+          colors={['#ffffff', '#f59e0b', '#38bdf8']}
+          spikeHeight={1.1}
+          sharpness={2.5}
+          tilt={48}
+          fluidity={0.6}
+          turbulence={0.9}
+          speed={0.4}
+          mouseInteraction={true}
+          mouseStrength={1.2}
+          mouseRadius={0.24}
+          clickPulse={true}
+          transparent={true}
+          opacity={0.88}
+        />
+      </div>
+
       {/* Magic UI Animated Grid Pattern with Cursor Spotlight */}
       <AnimatedGridPattern 
         width={44}
         height={44}
-        numSquares={36}
-        maxOpacity={0.35}
+        numSquares={28}
+        maxOpacity={0.25}
         duration={3.5}
         mousePos={mousePos}
         enableSpotlight={true}
+        className="z-10 opacity-70"
       />
 
       {/* Soft Ambient Mascot Stage Glow */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[700px] h-[360px] bg-gradient-to-t from-amber-500/15 via-indigo-500/10 to-transparent rounded-full blur-[130px] pointer-events-none" />
+      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[700px] h-[360px] bg-gradient-to-t from-amber-500/15 via-indigo-500/10 to-transparent rounded-full blur-[130px] pointer-events-none z-10" />
 
       {/* Mascot Layer Anchored Down at the Bottom */}
       <div className="relative z-20 w-full flex flex-col items-center justify-end pb-0">
