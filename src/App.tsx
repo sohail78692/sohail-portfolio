@@ -2,6 +2,34 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import InkBackground from './components/InkBackground';
 
+const FONT_PRESETS = [
+  {
+    name: 'Playfair Display',
+    fontFamily: "'Playfair Display', Georgia, serif",
+    fontWeight: 700,
+  },
+  {
+    name: 'Syne',
+    fontFamily: "'Syne', sans-serif",
+    fontWeight: 800,
+  },
+  {
+    name: 'Cinzel',
+    fontFamily: "'Cinzel', Georgia, serif",
+    fontWeight: 700,
+  },
+  {
+    name: 'Space Grotesk',
+    fontFamily: "'Space Grotesk', sans-serif",
+    fontWeight: 700,
+  },
+  {
+    name: 'JetBrains Mono',
+    fontFamily: "'JetBrains Mono', monospace",
+    fontWeight: 700,
+  },
+];
+
 const REACTION_FRAMES = [
   'react_happy.png',
   'react_wink.png',
@@ -26,7 +54,9 @@ export default function App() {
   const [isReacting, setIsReacting] = useState(false);
   const [isPoked, setIsPoked] = useState(false);
   const [pokeCount, setPokeCount] = useState(0);
+  const [activeFontIndex, setActiveFontIndex] = useState(0);
 
+  const activeFont = FONT_PRESETS[activeFontIndex];
   const lastDirectionRef = useRef('/mascot/dir_center.png');
   const audioCtxRef = useRef<AudioContext | null>(null);
 
@@ -149,10 +179,33 @@ export default function App() {
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#07080c] flex flex-col justify-end items-center select-none font-sans">
       
-      {/* KokonutUI Fluid Ink Background with Sohail Akhtar */}
+      {/* Sleek Floating Font Switcher */}
+      <div className="absolute top-6 right-6 z-30 flex items-center gap-1.5 p-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10 shadow-2xl transition hover:border-white/20">
+        <span className="text-[11px] font-mono uppercase tracking-wider text-white/40 px-2 hidden sm:inline select-none">
+          Font
+        </span>
+        {FONT_PRESETS.map((font, idx) => (
+          <button
+            key={font.name}
+            onClick={() => setActiveFontIndex(idx)}
+            className={`px-3 py-1 text-xs rounded-full transition-all duration-200 cursor-pointer ${
+              activeFontIndex === idx 
+                ? 'bg-white/20 text-white font-medium border border-white/30 shadow-sm' 
+                : 'text-white/50 hover:text-white/80'
+            }`}
+          >
+            {font.name}
+          </button>
+        ))}
+      </div>
+
+      {/* KokonutUI Fluid Ink Background with Custom Font */}
       <div className="absolute inset-0 z-0">
         <InkBackground
+          key={activeFont.name}
           text="Sohail Akhtar"
+          fontFamily={activeFont.fontFamily}
+          fontWeight={activeFont.fontWeight}
           accent="#f59e0b"
           className="h-full w-full bg-[#07080c]"
         />

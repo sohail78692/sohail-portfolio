@@ -16,6 +16,10 @@ import { cn } from "@/lib/utils";
 export interface InkBackgroundProps {
   /** The headline written in ink. It bleeds when stirred and gathers again. */
   text?: string;
+  /** Custom font family for the ink text (e.g. 'Playfair Display', 'Syne', 'Cinzel') */
+  fontFamily?: string;
+  /** Font weight for the mask (default: 700) */
+  fontWeight?: string | number;
   /**
    * Color of the ink a click drops. Leave it out for the same ink as the
    * headline.
@@ -592,7 +596,8 @@ function drawMask(
   text: string,
   width: number,
   height: number,
-  font: string
+  font: string,
+  weight: string | number = 700
 ) {
   const scale = DYE / Math.min(width, height);
   canvas.width = Math.round(width * scale);
@@ -605,8 +610,8 @@ function drawMask(
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = "black";
   ctx.fillRect(0, 0, width, height);
-  ctx.font = `700 ${size}px ${font}`;
-  ctx.letterSpacing = `${-size * 0.03}px`;
+  ctx.font = `${weight} ${size}px ${font}`;
+  ctx.letterSpacing = `${-size * 0.02}px`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   // A little blur gives the letters a wet, feathered edge to bleed from.
@@ -617,6 +622,8 @@ function drawMask(
 
 export default function InkBackground({
   text = "Sohail Akhtar",
+  fontFamily = "'Playfair Display', serif",
+  fontWeight = 700,
   accent = "#f59e0b",
   children,
   interactive = true,
@@ -699,7 +706,8 @@ export default function InkBackground({
         text,
         width,
         height,
-        getComputedStyle(root).fontFamily
+        fontFamily || getComputedStyle(root).fontFamily,
+        fontWeight
       );
       fluid.setMask(maskCanvas);
       const { size, center } = headline(width, height);
@@ -768,6 +776,18 @@ export default function InkBackground({
     if (!reduceMotion) {
       bloom();
       start();
+    }
+
+    if (document.fonts) {
+      document.fonts.ready.then(() => {
+        if (visible) {
+          build();
+          if (!reduceMotion) {
+            bloom();
+            start();
+          }
+        }
+      });
     }
 
     const resizeObserver = new ResizeObserver(() => {
@@ -896,7 +916,7 @@ export default function InkBackground({
       root.removeEventListener("pointercancel", onUp);
       fluid.destroy();
     };
-  }, [text, accent, interactive]);
+  }, [text, accent, interactive, fontFamily, fontWeight]);
 
   return (
     <div
