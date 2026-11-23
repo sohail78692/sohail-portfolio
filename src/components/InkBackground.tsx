@@ -396,6 +396,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
   let pressure: Double;
   let divergence: Target;
   let curl: Target;
+  let destroyed = false;
   let aspect = 1;
   const mask = gl.createTexture() as WebGLTexture;
   gl.bindTexture(gl.TEXTURE_2D, mask);
@@ -433,21 +434,25 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
 
   // Binds a program, its textures and its output, and draws the quad.
   let unit = 0;
-  const run = (name: ProgramName, texel: [number, number]) => {
+  const run = (name: ProgramName, texel: [number, number]): Program | null => {
+    if (destroyed || gl.isContextLost()) return null;
     const p = programs[name];
+    if (!p?.program) return null;
     // biome-ignore lint/correctness/useHookAtTopLevel: WebGL's useProgram, not a React hook.
     gl.useProgram(p.program);
     gl.uniform2f(p.uniforms.texel, texel[0], texel[1]);
     unit = 0;
     return p;
   };
-  const bind = (p: Program, uniform: string, tex: WebGLTexture) => {
+  const bind = (p: Program | null, uniform: string, tex: WebGLTexture) => {
+    if (destroyed || !p || !tex || gl.isContextLost()) return;
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform1i(p.uniforms[uniform], unit);
     unit++;
   };
   const blit = (out: Target | null, w?: number, h?: number) => {
+    if (destroyed || gl.isContextLost()) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.fbo : null);
     gl.viewport(0, 0, out ? out.w : (w ?? 1), out ? out.h : (h ?? 1));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -461,6 +466,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
 
   return {
     resize(w, h) {
+      if (destroyed || gl.isContextLost()) return;
       canvasW = w;
       canvasH = h;
       aspect = w / h;
@@ -474,6 +480,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       dye = double(dw, dh, gl.RGBA16F, gl.RGBA);
     },
     setMask(source) {
+      if (destroyed || !mask || gl.isContextLost()) return;
       gl.bindTexture(gl.TEXTURE_2D, mask);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, source);
@@ -485,8 +492,10 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       accentColor = a;
     },
     splat(x, y, vx, vy, ink, radius) {
+      if (destroyed || !velocity?.read || !dye?.read || gl.isContextLost()) return;
       const r = radius * (aspect > 1 ? aspect : 1);
       let p = run("splat", [1 / velocity.read.w, 1 / velocity.read.h]);
+      if (!p) return;
       bind(p, "uTarget", velocity.read.tex);
       gl.uniform1f(p.uniforms.aspect, aspect);
       gl.uniform2f(p.uniforms.point, x, y);
@@ -496,6 +505,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       velocity.swap();
       if (ink[0] || ink[1]) {
         p = run("splat", [1 / dye.read.w, 1 / dye.read.h]);
+        if (!p) return;
         bind(p, "uTarget", dye.read.tex);
         gl.uniform1f(p.uniforms.aspect, aspect);
         gl.uniform2f(p.uniforms.point, x, y);
@@ -506,12 +516,15 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       }
     },
     step(dt, gather) {
+      if (destroyed || !velocity?.read || !dye?.read || gl.isContextLost()) return;
       const sim: [number, number] = [1 / velocity.read.w, 1 / velocity.read.h];
       let p = run("curl", sim);
+      if (!p) return;
       bind(p, "uVelocity", velocity.read.tex);
       blit(curl);
 
       p = run("vorticity", sim);
+      if (!p) return;
       bind(p, "uVelocity", velocity.read.tex);
       bind(p, "uCurl", curl.tex);
       gl.uniform1f(p.uniforms.curl, CURL);
@@ -520,10 +533,12 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       velocity.swap();
 
       p = run("divergence", sim);
+      if (!p) return;
       bind(p, "uVelocity", velocity.read.tex);
       blit(divergence);
 
       p = run("scale", sim);
+      if (!p) return;
       bind(p, "uTarget", pressure.read.tex);
       gl.uniform1f(p.uniforms.value, 0.8);
       blit(pressure.write);
@@ -531,6 +546,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
 
       for (let i = 0; i < PRESSURE_ITERATIONS; i++) {
         p = run("pressure", sim);
+        if (!p) return;
         bind(p, "uPressure", pressure.read.tex);
         bind(p, "uDivergence", divergence.tex);
         blit(pressure.write);
@@ -538,12 +554,14 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       }
 
       p = run("gradient", sim);
+      if (!p) return;
       bind(p, "uPressure", pressure.read.tex);
       bind(p, "uVelocity", velocity.read.tex);
       blit(velocity.write);
       velocity.swap();
 
       p = run("advect", sim);
+      if (!p) return;
       bind(p, "uVelocity", velocity.read.tex);
       bind(p, "uSource", velocity.read.tex);
       gl.uniform2f(p.uniforms.simTexel, sim[0], sim[1]);
@@ -553,6 +571,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       velocity.swap();
 
       p = run("advect", [1 / dye.read.w, 1 / dye.read.h]);
+      if (!p) return;
       bind(p, "uVelocity", velocity.read.tex);
       bind(p, "uSource", dye.read.tex);
       gl.uniform2f(p.uniforms.simTexel, sim[0], sim[1]);
@@ -564,12 +583,14 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       if (gather > 0) {
         // Calm the water as the letters gather, so they settle crisp.
         p = run("scale", sim);
+        if (!p) return;
         bind(p, "uTarget", velocity.read.tex);
         gl.uniform1f(p.uniforms.value, 1 - gather);
         blit(velocity.write);
         velocity.swap();
 
         p = run("gather", [1 / dye.read.w, 1 / dye.read.h]);
+        if (!p) return;
         bind(p, "uDye", dye.read.tex);
         bind(p, "uMask", mask);
         gl.uniform1f(p.uniforms.rate, gather);
@@ -578,7 +599,9 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       }
     },
     draw() {
+      if (destroyed || !dye?.read || gl.isContextLost()) return;
       const p = run("display", [1 / dye.read.w, 1 / dye.read.h]);
+      if (!p) return;
       bind(p, "uDye", dye.read.tex);
       gl.uniform3fv(p.uniforms.paper, paper);
       gl.uniform3fv(p.uniforms.ink, inkColor);
@@ -586,22 +609,47 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       blit(null, canvasW, canvasH);
     },
     destroy() {
+      if (destroyed) return;
+      destroyed = true;
       free();
-      gl.deleteTexture(mask);
-      gl.deleteBuffer(quad);
+      if (mask) gl.deleteTexture(mask);
+      if (quad) gl.deleteBuffer(quad);
       for (const p of Object.values(programs)) {
-        gl.deleteProgram(p.program);
+        if (p?.program) gl.deleteProgram(p.program);
       }
-      gl.deleteShader(vertex);
+      if (vertex) gl.deleteShader(vertex);
     },
   };
 }
 
 /** Where the headline sits: centre line as a share of the height, and size. */
 function headline(width: number, height: number, centerRatio = 0.44, sizeScale = 1.0) {
-  const baseSize = Math.max(54, Math.min(width * 0.14, height * 0.22, 175));
+  const isMobilePortrait = width < 640 && height >= width;
+  const isLandscapeShort = height < 500 && width >= height;
+  const isTabletPortrait = width >= 640 && width < 1024 && height > width;
+
+  let effectiveCenterRatio = centerRatio;
+  let baseSize: number;
+
+  if (isMobilePortrait) {
+    // On mobile portrait, position signature gracefully in the upper third above the mascot
+    effectiveCenterRatio = Math.min(centerRatio, 0.28);
+    baseSize = Math.max(44, Math.min(width * 0.16, height * 0.09, 72));
+  } else if (isLandscapeShort) {
+    // On short landscape screens (e.g. mobile rotated), mascot is scaled down and signature frames it
+    effectiveCenterRatio = 0.36;
+    baseSize = Math.max(36, Math.min(height * 0.20, width * 0.08, 76));
+  } else if (isTabletPortrait) {
+    effectiveCenterRatio = 0.38;
+    baseSize = Math.max(52, Math.min(width * 0.13, height * 0.14, 130));
+  } else {
+    // Desktop / widescreen
+    effectiveCenterRatio = centerRatio;
+    baseSize = Math.max(54, Math.min(width * 0.14, height * 0.22, 175));
+  }
+
   const size = Math.round(baseSize * sizeScale);
-  return { size, center: height * centerRatio };
+  return { size, center: height * effectiveCenterRatio };
 }
 
 /** Writes the headline into a canvas as soft white letters on black without squishing. */
@@ -631,22 +679,28 @@ function drawMask(
 
   if (!text.trim()) return;
 
-  // Accurately fit font without horizontal squishing
+  const isMobilePortrait = width < 640 && height >= width;
+  const parts = text.trim().split(/\s+/);
+  const shouldSplitWords = !isMobilePortrait && parts.length === 2 && wordGap > 0;
+
   let finalSize = size;
   ctx.font = `${weight} ${finalSize}px ${font}`;
 
-  const parts = text.trim().split(/\s+/);
-  const effectiveGap = wordGap > 0 && parts.length === 2 ? Math.min(wordGap, width * 0.3) : 0;
-  const centerX = width / 2 + offsetX;
+  if (shouldSplitWords) {
+    const isTablet = width < 1024;
+    const effectiveGap = isTablet
+      ? Math.min(wordGap * (width / 1200), width * 0.24)
+      : Math.min(wordGap, width * 0.32);
+    const effectiveOffsetX = Math.round(offsetX * Math.min(1, width / 1200));
+    const centerX = width / 2 + effectiveOffsetX;
 
-  if (effectiveGap > 0 && parts.length === 2) {
     const [leftWord, rightWord] = parts;
     const leftWidth = ctx.measureText(leftWord).width;
     const rightWidth = ctx.measureText(rightWord).width;
     const totalNeeded = leftWidth + rightWidth + effectiveGap;
     const maxAvailable = width * 0.94;
     if (totalNeeded > maxAvailable) {
-      finalSize = Math.max(38, Math.floor(finalSize * (maxAvailable / totalNeeded)));
+      finalSize = Math.max(34, Math.floor(finalSize * (maxAvailable / totalNeeded)));
       ctx.font = `${weight} ${finalSize}px ${font}`;
     }
 
@@ -663,10 +717,12 @@ function drawMask(
     ctx.textAlign = "left";
     ctx.fillText(rightWord, centerX + effectiveGap / 2, center);
   } else {
+    // Single unified signature (mobile portrait or single word)
+    const centerX = width / 2;
     const measured = ctx.measureText(text).width;
-    const maxAvailable = width * 0.94;
+    const maxAvailable = width * 0.90;
     if (measured > maxAvailable) {
-      finalSize = Math.max(38, Math.floor(finalSize * (maxAvailable / measured)));
+      finalSize = Math.max(32, Math.floor(finalSize * (maxAvailable / measured)));
       ctx.font = `${weight} ${finalSize}px ${font}`;
     }
 
@@ -724,6 +780,7 @@ export default function InkBackground({
     ).matches;
     const maskCanvas = document.createElement("canvas");
 
+    let isDisposed = false;
     let width = 0;
     let height = 0;
     let raf = 0;
@@ -737,6 +794,7 @@ export default function InkBackground({
     const hand = { x: 0, y: 0, on: false, down: false, moved: 0 };
 
     const readColors = () => {
+      if (isDisposed) return false;
       const paper = getComputedStyle(paperRef.current as Element).color;
       const ink = getComputedStyle(inkRef.current as Element).color;
       const key = `${paper}|${ink}|${accent}`;
@@ -754,6 +812,7 @@ export default function InkBackground({
     };
 
     const build = () => {
+      if (isDisposed) return;
       const rect = root.getBoundingClientRect();
       width = rect.width;
       height = rect.height;
@@ -786,6 +845,7 @@ export default function InkBackground({
 
     // Ink drops land around the letters and the headline pulls them in.
     const bloom = () => {
+      if (isDisposed) return;
       const { size, center } = headline(width, height, centerRatio, sizeScale);
       const y = 1 - center / height;
       const cx = 0.5 + offsetX / Math.max(1, width);
@@ -805,7 +865,7 @@ export default function InkBackground({
 
     const frame = (now: number) => {
       raf = 0;
-      if (!visible) {
+      if (isDisposed || !visible) {
         return;
       }
       const dt = Math.min((now - (last || now - 16)) / 1000, 1 / 30);
@@ -827,13 +887,14 @@ export default function InkBackground({
       }
       fluid.step(dt, gather);
       fluid.draw();
-      if (now - active < SLEEP_AFTER || age < 4000) {
+      if (!isDisposed && (now - active < SLEEP_AFTER || age < 4000)) {
         raf = requestAnimationFrame(frame);
       }
     };
 
     const start = () => {
-      if (!raf && visible && !reduceMotion) {
+      if (isDisposed || !visible || reduceMotion) return;
+      if (!raf) {
         last = 0;
         raf = requestAnimationFrame(frame);
       }
@@ -849,17 +910,17 @@ export default function InkBackground({
 
     if (document.fonts) {
       document.fonts.ready.then(() => {
-        if (visible) {
-          build();
-          if (!reduceMotion) {
-            bloom();
-            start();
-          }
+        if (isDisposed || !visible) return;
+        build();
+        if (!reduceMotion) {
+          bloom();
+          start();
         }
       });
     }
 
     const resizeObserver = new ResizeObserver(() => {
+      if (isDisposed) return;
       const rect = root.getBoundingClientRect();
       if (
         Math.abs(rect.width - width) > 1 ||
@@ -876,12 +937,14 @@ export default function InkBackground({
     // A tab coming back must not wake a background that's scrolled away.
     let onScreen = true;
     const intersection = new IntersectionObserver(([entry]) => {
+      if (isDisposed) return;
       onScreen = entry.isIntersecting;
       visible = onScreen && document.visibilityState === "visible";
       start();
     });
     intersection.observe(root);
     const onVisibility = () => {
+      if (isDisposed) return;
       visible = onScreen && document.visibilityState === "visible";
       start();
     };
@@ -890,7 +953,7 @@ export default function InkBackground({
     // Follow light and dark mode without asking the app for a theme. Only
     // checked while the background is on screen.
     const colorTimer = window.setInterval(() => {
-      if (!visible) {
+      if (isDisposed || !visible) {
         return;
       }
       if (readColors() && !raf) {
@@ -907,6 +970,7 @@ export default function InkBackground({
     };
 
     const onMove = (event: PointerEvent) => {
+      if (isDisposed) return;
       const p = local(event);
       if (hand.on) {
         const dx = p.x - hand.x;
@@ -937,6 +1001,7 @@ export default function InkBackground({
       hand.down = false;
     };
     const onDown = (event: PointerEvent) => {
+      if (isDisposed) return;
       if ((event.target as HTMLElement).closest("a, button, input, textarea")) {
         return;
       }
@@ -975,7 +1040,11 @@ export default function InkBackground({
     }
 
     return () => {
-      cancelAnimationFrame(raf);
+      isDisposed = true;
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
       resizeObserver.disconnect();
       intersection.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
@@ -992,7 +1061,7 @@ export default function InkBackground({
   return (
     <div
       className={cn(
-        "relative min-h-[560px] w-full touch-pan-y overflow-hidden bg-[#07080c] text-white",
+        "relative h-full w-full touch-none overflow-hidden bg-[#07080c] text-white",
         className
       )}
       ref={rootRef}

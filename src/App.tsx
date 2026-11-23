@@ -157,9 +157,9 @@ export default function App() {
     }, 900);
   }, [playBoop]);
 
-  // Real-Time 9-Direction Mouse Tracking and Hover Alpha Detection
+  // Real-Time 9-Direction Pointer (Mouse & Touch) Tracking and Hover Alpha Detection
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
       // Hover detection: only show pointer cursor when directly over opaque mascot pixels
       if (imgRef.current) {
         const rect = imgRef.current.getBoundingClientRect();
@@ -177,14 +177,18 @@ export default function App() {
       const normX = e.clientX / window.innerWidth;
       const normY = e.clientY / window.innerHeight;
 
+      const isPortrait = window.innerHeight > window.innerWidth;
+      const topThreshold = isPortrait ? 0.44 : 0.38;
+      const bottomThreshold = isPortrait ? 0.68 : 0.62;
+
       let frameName = 'dir_center.png';
 
-      // 9 Direction calculation matching user's gaze
-      if (normY < 0.38) {
+      // 9 Direction calculation matching user's gaze / touch
+      if (normY < topThreshold) {
         if (normX < 0.38) frameName = 'dir_top_left.png';
         else if (normX > 0.62) frameName = 'dir_top_right.png';
         else frameName = 'dir_top_center.png';
-      } else if (normY > 0.62) {
+      } else if (normY > bottomThreshold) {
         if (normX < 0.38) frameName = 'dir_bottom_left.png';
         else if (normX > 0.62) frameName = 'dir_bottom_right.png';
         else frameName = 'dir_bottom_center.png';
@@ -201,8 +205,8 @@ export default function App() {
       }
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    return () => window.removeEventListener('mousemove', handleMouseMove);
+    window.addEventListener('pointermove', handlePointerMove);
+    return () => window.removeEventListener('pointermove', handlePointerMove);
   }, [isReacting, isPixelOpaque]);
 
   // Pixel-accurate mascot poke listener: clicks in transparent air pass right through to InkBackground
@@ -229,7 +233,7 @@ export default function App() {
   }, [isPixelOpaque, handlePoke, isIntro]);
 
   return (
-    <main className={`relative h-screen w-screen overflow-hidden bg-[#07080c] flex flex-col justify-end items-center select-none font-sans ${
+    <main className={`fixed inset-0 h-[100dvh] w-[100dvw] overflow-hidden bg-[#07080c] flex flex-col justify-end items-center select-none touch-none font-sans ${
       isHoveringMascot ? 'cursor-pointer' : 'cursor-default'
     }`}>
       
@@ -248,7 +252,7 @@ export default function App() {
       </div>
 
       {/* Soft Ambient Mascot Stage Glow */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[720px] h-[350px] bg-gradient-to-t from-indigo-500/15 via-blue-500/10 to-transparent rounded-full blur-[140px] pointer-events-none z-10 animate-fade-in" />
+      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[min(720px,100vw)] h-[min(350px,50vh)] bg-gradient-to-t from-indigo-500/15 via-blue-500/10 to-transparent rounded-full blur-[90px] sm:blur-[140px] pointer-events-none z-10 animate-fade-in" />
 
       {/* Mascot Layer Anchored Down at the Bottom - Pointer events pass through to canvas */}
       <div className="relative z-20 w-full flex flex-col items-center justify-end pb-0 pointer-events-none">
@@ -256,9 +260,9 @@ export default function App() {
         {/* Mascot Figure with 9 Gaze Angles & Expressions */}
         <div className="relative flex flex-col items-center select-none pointer-events-none">
 
-          {/* Sliced Sprite Display Anchored Down */}
+          {/* Sliced Sprite Display Anchored Down Responsively */}
           <div 
-            className={`relative w-[340px] h-[360px] sm:w-[420px] sm:h-[440px] md:w-[480px] md:h-[500px] pointer-events-none ${
+            className={`relative w-[min(300px,82vw)] h-[min(320px,46vh)] xs:w-[340px] xs:h-[360px] sm:w-[400px] sm:h-[420px] md:w-[460px] md:h-[480px] lg:w-[480px] lg:h-[500px] max-h-[48vh] landscape:max-h-[68vh] pointer-events-none ${
               isIntro ? 'animate-entrance' : isPoked ? 'animate-squish' : ''
             }`}
           >
