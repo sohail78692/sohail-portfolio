@@ -26,6 +26,15 @@
   100% { transform: scale(1, 1); }
 }
 
+@keyframes gridSquarePulse {
+  0%, 100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: var(--target-opacity, 0.3);
+  }
+}
+
 .animate-float {
   animation: float-subtle 4s ease-in-out infinite;
 }
