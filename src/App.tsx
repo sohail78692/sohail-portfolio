@@ -21,15 +21,44 @@ const ALL_FRAMES = [
 ];
 
 export default function App() {
-  const [currentFrame, setCurrentFrame] = useState('/mascot/dir_center.png');
+  const [currentFrame, setCurrentFrame] = useState('/mascot/react_happy.png');
+  const [isIntro, setIsIntro] = useState(true);
   const [isReacting, setIsReacting] = useState(false);
   const [isPoked, setIsPoked] = useState(false);
   const [isHoveringMascot, setIsHoveringMascot] = useState(false);
 
+  const isIntroRef = useRef(true);
   const lastDirectionRef = useRef('/mascot/dir_center.png');
   const audioCtxRef = useRef<AudioContext | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const hitMaskCache = useRef<Record<string, Uint8Array>>({});
+
+  // Entrance animation on mount / page reload
+  useEffect(() => {
+    isIntroRef.current = true;
+    setIsIntro(true);
+
+    // 1. Starts with a warm cheerful smile as he slides up from below the floor
+    setCurrentFrame('/mascot/react_happy.png');
+
+    // 2. As he docks into position, gives a welcoming wink
+    const t1 = setTimeout(() => {
+      setCurrentFrame('/mascot/react_wink.png');
+    }, 700);
+
+    // 3. Settles into centered gaze and hands off to interactive mouse tracking immediately
+    const t2 = setTimeout(() => {
+      setCurrentFrame('/mascot/dir_center.png');
+      lastDirectionRef.current = '/mascot/dir_center.png';
+      isIntroRef.current = false;
+      setIsIntro(false);
+    }, 1250);
+
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, []);
 
   // Preload all 18 frames into memory and build 100x100 alpha hitmasks
   useEffect(() => {
@@ -70,10 +99,10 @@ export default function App() {
   // Natural Blinking Loop
   useEffect(() => {
     const blinkInterval = setInterval(() => {
-      if (isReacting) return;
+      if (isReacting || isIntroRef.current) return;
       setCurrentFrame('/mascot/react_blink.png');
       setTimeout(() => {
-        if (!isReacting) {
+        if (!isReacting && !isIntroRef.current) {
           setCurrentFrame(lastDirectionRef.current);
         }
       }, 160);
@@ -143,7 +172,7 @@ export default function App() {
         }
       }
 
-      if (isReacting) return;
+      if (isReacting || isIntroRef.current) return;
 
       const normX = e.clientX / window.innerWidth;
       const normY = e.clientY / window.innerHeight;
@@ -179,7 +208,7 @@ export default function App() {
   // Pixel-accurate mascot poke listener: clicks in transparent air pass right through to InkBackground
   useEffect(() => {
     const handlePointerDown = (e: PointerEvent) => {
-      if (!imgRef.current) return;
+      if (isIntroRef.current || !imgRef.current) return;
       const rect = imgRef.current.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -197,7 +226,7 @@ export default function App() {
 
     window.addEventListener('pointerdown', handlePointerDown, true);
     return () => window.removeEventListener('pointerdown', handlePointerDown, true);
-  }, [isPixelOpaque, handlePoke]);
+  }, [isPixelOpaque, handlePoke, isIntro]);
 
   return (
     <main className={`relative h-screen w-screen overflow-hidden bg-[#07080c] flex flex-col justify-end items-center select-none font-sans ${
@@ -219,7 +248,7 @@ export default function App() {
       </div>
 
       {/* Soft Ambient Mascot Stage Glow */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[720px] h-[350px] bg-gradient-to-t from-indigo-500/15 via-blue-500/10 to-transparent rounded-full blur-[140px] pointer-events-none z-10" />
+      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[720px] h-[350px] bg-gradient-to-t from-indigo-500/15 via-blue-500/10 to-transparent rounded-full blur-[140px] pointer-events-none z-10 animate-fade-in" />
 
       {/* Mascot Layer Anchored Down at the Bottom - Pointer events pass through to canvas */}
       <div className="relative z-20 w-full flex flex-col items-center justify-end pb-0 pointer-events-none">
@@ -229,8 +258,8 @@ export default function App() {
 
           {/* Sliced Sprite Display Anchored Down */}
           <div 
-            className={`relative w-[340px] h-[360px] sm:w-[420px] sm:h-[440px] md:w-[480px] md:h-[500px] transition-transform duration-100 ease-out pointer-events-none ${
-              isPoked ? 'animate-squish' : ''
+            className={`relative w-[340px] h-[360px] sm:w-[420px] sm:h-[440px] md:w-[480px] md:h-[500px] pointer-events-none ${
+              isIntro ? 'animate-entrance' : isPoked ? 'animate-squish' : ''
             }`}
           >
             <img 

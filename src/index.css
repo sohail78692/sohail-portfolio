@@ -26,6 +26,32 @@
   100% { transform: scale(1, 1); }
 }
 
+@keyframes mascot-entrance {
+  0% {
+    transform: translateY(115%);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  75% {
+    transform: translateY(-8px);
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeInSmooth {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 @keyframes gridSquarePulse {
   0%, 100% {
     opacity: 0;
@@ -33,6 +59,15 @@
   50% {
     opacity: var(--target-opacity, 0.3);
   }
+}
+
+.animate-entrance {
+  animation: mascot-entrance 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: bottom center;
+}
+
+.animate-fade-in {
+  animation: fadeInSmooth 1.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-float {
