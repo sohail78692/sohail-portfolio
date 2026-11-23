@@ -202,8 +202,8 @@ uniform vec3 ink;
 uniform vec3 accent;
 void main() {
   vec4 d = texture(uDye, vUv);
-  // A soft knee, so thin washes stay pale and dense ink goes solid.
-  float a = smoothstep(0.02, 0.85, d.r);
+  // High visibility, crisp solid headline ink with defined, sharp edges
+  float a = smoothstep(0.015, 0.48, d.r);
   // Gentle translucent liquid wash for click drops so they don't overpower the screen
   float b = smoothstep(0.04, 0.70, d.g);
   vec3 c = mix(paper, ink, a);
@@ -651,7 +651,8 @@ function drawMask(
     }
 
     ctx.textBaseline = "middle";
-    ctx.filter = `blur(${Math.max(1.2, finalSize * 0.009)}px)`;
+    // Crisp text with minimal subpixel anti-aliasing
+    ctx.filter = `blur(${Math.max(0.2, finalSize * 0.002)}px)`;
     ctx.fillStyle = "white";
 
     // Left word ends just beside the center mascot
@@ -671,7 +672,8 @@ function drawMask(
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.filter = `blur(${Math.max(1.2, finalSize * 0.009)}px)`;
+    // Crisp text with minimal subpixel anti-aliasing
+    ctx.filter = `blur(${Math.max(0.2, finalSize * 0.002)}px)`;
     ctx.fillStyle = "white";
     ctx.fillText(text, centerX, center);
   }
