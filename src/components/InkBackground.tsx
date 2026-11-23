@@ -26,6 +26,8 @@ export interface InkBackgroundProps {
   sizeScale?: number;
   /** Horizontal gap in pixels between two words to frame a centered mascot */
   wordGap?: number;
+  /** Horizontal pixel offset (negative for left, positive for right) */
+  offsetX?: number;
   /**
    * Color of the ink a click drops. Leave it out for the same ink as the
    * headline.
@@ -607,7 +609,8 @@ function drawMask(
   weight: string | number = 700,
   centerRatio = 0.44,
   sizeScale = 1.0,
-  wordGap = 0
+  wordGap = 0,
+  offsetX = 0
 ) {
   const scale = DYE / Math.min(width, height);
   canvas.width = Math.round(width * scale);
@@ -629,6 +632,7 @@ function drawMask(
 
   const parts = text.trim().split(/\s+/);
   const effectiveGap = wordGap > 0 && parts.length === 2 ? Math.min(wordGap, width * 0.3) : 0;
+  const centerX = width / 2 + offsetX;
 
   if (effectiveGap > 0 && parts.length === 2) {
     const [leftWord, rightWord] = parts;
@@ -647,11 +651,11 @@ function drawMask(
 
     // Left word ends just beside the center mascot
     ctx.textAlign = "right";
-    ctx.fillText(leftWord, width / 2 - effectiveGap / 2, center);
+    ctx.fillText(leftWord, centerX - effectiveGap / 2, center);
 
     // Right word starts just beside the center mascot
     ctx.textAlign = "left";
-    ctx.fillText(rightWord, width / 2 + effectiveGap / 2, center);
+    ctx.fillText(rightWord, centerX + effectiveGap / 2, center);
   } else {
     const measured = ctx.measureText(text).width;
     const maxAvailable = width * 0.94;
@@ -664,7 +668,7 @@ function drawMask(
     ctx.textBaseline = "middle";
     ctx.filter = `blur(${Math.max(1.2, finalSize * 0.009)}px)`;
     ctx.fillStyle = "white";
-    ctx.fillText(text, width / 2, center);
+    ctx.fillText(text, centerX, center);
   }
 }
 
@@ -675,6 +679,7 @@ export default function InkBackground({
   centerRatio = 0.44,
   sizeScale = 1.20,
   wordGap = 210,
+  offsetX = -28,
   accent = "#f59e0b",
   children,
   interactive = true,
@@ -761,7 +766,8 @@ export default function InkBackground({
         fontWeight,
         centerRatio,
         sizeScale,
-        wordGap
+        wordGap,
+        offsetX
       );
       fluid.setMask(maskCanvas);
       const { size, center } = headline(width, height, centerRatio, sizeScale);
@@ -775,8 +781,9 @@ export default function InkBackground({
     const bloom = () => {
       const { size, center } = headline(width, height, centerRatio, sizeScale);
       const y = 1 - center / height;
+      const cx = 0.5 + offsetX / Math.max(1, width);
       for (let i = 0; i < 9; i++) {
-        const x = 0.2 + (0.6 * (i + Math.random() * 0.6)) / 9;
+        const x = cx - 0.3 + (0.6 * (i + Math.random() * 0.6)) / 9;
         const dy = ((Math.random() - 0.5) * size * 0.6) / height;
         fluid.splat(
           x,
@@ -970,7 +977,7 @@ export default function InkBackground({
       root.removeEventListener("pointercancel", onUp);
       fluid.destroy();
     };
-  }, [text, accent, interactive, fontFamily, fontWeight, centerRatio, sizeScale, wordGap]);
+  }, [text, accent, interactive, fontFamily, fontWeight, centerRatio, sizeScale, wordGap, offsetX]);
 
   return (
     <div

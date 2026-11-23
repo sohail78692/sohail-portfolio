@@ -158,6 +158,7 @@ export default function App() {
           centerRatio={0.44}
           sizeScale={1.20}
           wordGap={210}
+          offsetX={-28}
           accent="#f59e0b"
           className="h-full w-full bg-[#07080c]"
         />
