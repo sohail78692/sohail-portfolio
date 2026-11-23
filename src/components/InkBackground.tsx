@@ -587,20 +587,20 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
 }
 
 /** Where the headline sits: centre line as a share of the height, and size. */
-function headline(width: number, height: number, centerRatio = 0.46) {
-  const size = Math.max(48, Math.min(width * 0.11, height * 0.17, 125));
+function headline(width: number, height: number, centerRatio = 0.44) {
+  const size = Math.max(38, Math.min(width * 0.095, height * 0.15, 105));
   return { size, center: height * centerRatio };
 }
 
-/** Writes the headline into a canvas as soft white letters on black. */
+/** Writes the headline into a canvas as soft white letters on black without squishing. */
 function drawMask(
   canvas: HTMLCanvasElement,
   text: string,
   width: number,
   height: number,
   font: string,
-  weight: string | number = 800,
-  centerRatio = 0.46
+  weight: string | number = 400,
+  centerRatio = 0.44
 ) {
   const scale = DYE / Math.min(width, height);
   canvas.width = Math.round(width * scale);
@@ -613,21 +613,32 @@ function drawMask(
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = "black";
   ctx.fillRect(0, 0, width, height);
-  ctx.font = `${weight} ${size}px ${font}`;
-  ctx.letterSpacing = `${-size * 0.02}px`;
+
+  if (!text.trim()) return;
+
+  // Accurately fit font without horizontal squishing
+  let finalSize = size;
+  ctx.font = `${weight} ${finalSize}px ${font}`;
+  const measured = ctx.measureText(text).width;
+  const maxAvailable = width * 0.86;
+  if (measured > maxAvailable) {
+    finalSize = Math.max(28, Math.floor(finalSize * (maxAvailable / measured)));
+    ctx.font = `${weight} ${finalSize}px ${font}`;
+  }
+
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  // A little blur gives the letters a wet, feathered edge to bleed from.
-  ctx.filter = `blur(${Math.max(1, size * 0.012)}px)`;
+  // A gentle soft edge so the ink bleeds naturally
+  ctx.filter = `blur(${Math.max(1, finalSize * 0.01)}px)`;
   ctx.fillStyle = "white";
-  ctx.fillText(text, width / 2, center, width - 32);
+  ctx.fillText(text, width / 2, center);
 }
 
 export default function InkBackground({
   text = "SOHAIL AKHTAR",
-  fontFamily = "'Bricolage Grotesque', sans-serif",
-  fontWeight = 800,
-  centerRatio = 0.46,
+  fontFamily = "'Bebas Neue', sans-serif",
+  fontWeight = 400,
+  centerRatio = 0.44,
   accent = "#f59e0b",
   children,
   interactive = true,
