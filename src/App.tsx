@@ -135,7 +135,7 @@ export default function App() {
         particleCount: 50,
         spread: 75,
         origin: { y: 0.65 },
-        colors: ['#f59e0b', '#38bdf8', '#ec4899', '#10b981']
+        colors: ['#38bdf8', '#818cf8', '#c084fc', '#ffffff']
       });
     }
 
@@ -159,13 +159,12 @@ export default function App() {
           sizeScale={1.20}
           wordGap={210}
           offsetX={-28}
-          accent="#f59e0b"
           className="h-full w-full bg-[#07080c]"
         />
       </div>
 
       {/* Soft Ambient Mascot Stage Glow */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[720px] h-[350px] bg-gradient-to-t from-amber-500/15 via-indigo-500/10 to-transparent rounded-full blur-[140px] pointer-events-none z-10" />
+      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[720px] h-[350px] bg-gradient-to-t from-indigo-500/15 via-blue-500/10 to-transparent rounded-full blur-[140px] pointer-events-none z-10" />
 
       {/* Mascot Layer Anchored Down at the Bottom */}
       <div className="relative z-20 w-full flex flex-col items-center justify-end pb-0">
@@ -176,7 +175,7 @@ export default function App() {
           onClick={handlePoke}
         >
           {/* Subtle Ambient Backlight Halo */}
-          <div className="absolute -inset-8 bg-amber-500/15 rounded-full blur-3xl opacity-50 group-hover:opacity-90 transition duration-500" />
+          <div className="absolute -inset-8 bg-indigo-500/15 rounded-full blur-3xl opacity-50 group-hover:opacity-90 transition duration-500" />
 
           {/* Sliced Sprite Display Anchored Down */}
           <div 

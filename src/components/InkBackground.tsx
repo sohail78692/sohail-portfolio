@@ -680,7 +680,7 @@ export default function InkBackground({
   sizeScale = 1.20,
   wordGap = 210,
   offsetX = -28,
-  accent = "#f59e0b",
+  accent,
   children,
   interactive = true,
   className,
