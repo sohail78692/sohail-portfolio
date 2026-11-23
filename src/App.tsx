@@ -2,6 +2,34 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import Ferrofluid from './components/Ferrofluid';
 
+const COLOR_PRESETS = [
+  {
+    name: 'Cyber Neon',
+    colors: ['#a855f7', '#06b6d4', '#ec4899'], // Violet key, Cyan strips, Pink fill
+    stageGlow: 'from-purple-500/25 via-pink-500/15 to-cyan-500/20',
+  },
+  {
+    name: 'Sunset Ember',
+    colors: ['#f59e0b', '#f43f5e', '#8b5cf6'], // Amber key, Rose strips, Violet fill
+    stageGlow: 'from-amber-500/25 via-rose-500/15 to-purple-500/20',
+  },
+  {
+    name: 'Electric Aurora',
+    colors: ['#06b6d4', '#10b981', '#6366f1'], // Cyan key, Emerald strips, Indigo fill
+    stageGlow: 'from-cyan-500/25 via-emerald-500/15 to-indigo-500/20',
+  },
+  {
+    name: 'Midnight Blue',
+    colors: ['#38bdf8', '#818cf8', '#ffffff'], // Sky key, Indigo strips, White fill
+    stageGlow: 'from-sky-500/25 via-indigo-500/15 to-blue-500/20',
+  },
+  {
+    name: 'Toxic Lime & Purple',
+    colors: ['#a3e635', '#a855f7', '#06b6d4'], // Lime key, Purple strips, Cyan fill
+    stageGlow: 'from-lime-500/25 via-purple-500/15 to-cyan-500/20',
+  },
+];
+
 const REACTION_FRAMES = [
   'react_happy.png',
   'react_wink.png',
@@ -26,6 +54,9 @@ export default function App() {
   const [isReacting, setIsReacting] = useState(false);
   const [isPoked, setIsPoked] = useState(false);
   const [pokeCount, setPokeCount] = useState(0);
+  const [activePresetIndex, setActivePresetIndex] = useState(0);
+
+  const activePreset = COLOR_PRESETS[activePresetIndex];
 
   const lastDirectionRef = useRef('/mascot/dir_center.png');
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -149,27 +180,51 @@ export default function App() {
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#07080c] flex flex-col justify-end items-center select-none font-sans">
       
+      {/* Sleek Floating Palette Switcher */}
+      <div className="absolute top-6 right-6 z-30 flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-black/50 backdrop-blur-md border border-white/10 shadow-2xl transition hover:border-white/20">
+        <span className="text-[11px] font-mono uppercase tracking-wider text-white/50 mr-1 hidden sm:inline select-none">
+          {activePreset.name}
+        </span>
+        {COLOR_PRESETS.map((preset, idx) => (
+          <button
+            key={preset.name}
+            onClick={() => setActivePresetIndex(idx)}
+            title={preset.name}
+            aria-label={`Switch to ${preset.name}`}
+            className={`relative w-4 h-4 rounded-full transition-all duration-300 transform hover:scale-125 cursor-pointer ${
+              activePresetIndex === idx 
+                ? 'ring-2 ring-white scale-125 shadow-[0_0_12px_rgba(255,255,255,0.6)]' 
+                : 'opacity-50 hover:opacity-100'
+            }`}
+            style={{
+              background: `linear-gradient(135deg, ${preset.colors[0]}, ${preset.colors[1]})`
+            }}
+          />
+        ))}
+      </div>
+
       {/* React Bits Ferrofluid Interactive WebGL2 Fluid Layer */}
       <div className="absolute inset-0 z-0">
         <Ferrofluid
-          colors={['#ffffff', '#f59e0b', '#38bdf8']}
-          spikeHeight={1.1}
-          sharpness={2.5}
+          key={activePreset.name}
+          colors={activePreset.colors}
+          spikeHeight={1.15}
+          sharpness={2.6}
           tilt={48}
-          fluidity={0.6}
+          fluidity={0.65}
           turbulence={0.9}
-          speed={0.4}
+          speed={0.45}
           mouseInteraction={true}
-          mouseStrength={1.2}
+          mouseStrength={1.25}
           mouseRadius={0.24}
           clickPulse={true}
           transparent={true}
-          opacity={0.88}
+          opacity={0.92}
         />
       </div>
 
-      {/* Soft Ambient Mascot Stage Glow */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[700px] h-[360px] bg-gradient-to-t from-amber-500/15 via-indigo-500/10 to-transparent rounded-full blur-[130px] pointer-events-none z-10" />
+      {/* Soft Ambient Mascot Stage Glow Matching Active Theme */}
+      <div className={`absolute bottom-0 left-1/2 -translate-x-1/2 w-[720px] h-[380px] bg-gradient-to-t ${activePreset.stageGlow} rounded-full blur-[140px] pointer-events-none z-10 transition-colors duration-700`} />
 
       {/* Mascot Layer Anchored Down at the Bottom */}
       <div className="relative z-20 w-full flex flex-col items-center justify-end pb-0">
