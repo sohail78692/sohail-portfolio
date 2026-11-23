@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
-import { AnimatedGridPattern } from './components/AnimatedGridPattern';
 import Ferrofluid from './components/Ferrofluid';
 
 const REACTION_FRAMES = [
@@ -27,7 +26,6 @@ export default function App() {
   const [isReacting, setIsReacting] = useState(false);
   const [isPoked, setIsPoked] = useState(false);
   const [pokeCount, setPokeCount] = useState(0);
-  const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
 
   const lastDirectionRef = useRef('/mascot/dir_center.png');
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -87,7 +85,6 @@ export default function App() {
   // Real-Time 9-Direction Mouse Tracking Across the Entire Screen
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
-      setMousePos({ x: e.clientX, y: e.clientY });
       if (isReacting) return;
 
       const normX = e.clientX / window.innerWidth;
@@ -170,18 +167,6 @@ export default function App() {
           opacity={0.88}
         />
       </div>
-
-      {/* Magic UI Animated Grid Pattern with Cursor Spotlight */}
-      <AnimatedGridPattern 
-        width={44}
-        height={44}
-        numSquares={28}
-        maxOpacity={0.25}
-        duration={3.5}
-        mousePos={mousePos}
-        enableSpotlight={true}
-        className="z-10 opacity-70"
-      />
 
       {/* Soft Ambient Mascot Stage Glow */}
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[700px] h-[360px] bg-gradient-to-t from-amber-500/15 via-indigo-500/10 to-transparent rounded-full blur-[130px] pointer-events-none z-10" />
