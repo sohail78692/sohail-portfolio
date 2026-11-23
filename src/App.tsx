@@ -210,7 +210,7 @@ export default function App() {
           fontFamily={activeFont.fontFamily}
           fontWeight={activeFont.fontWeight}
           centerRatio={0.445}
-          sizeScale={1.12}
+          sizeScale={1.20}
           accent="#f59e0b"
           className="h-full w-full bg-[#07080c]"
         />

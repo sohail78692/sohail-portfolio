@@ -590,7 +590,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
 
 /** Where the headline sits: centre line as a share of the height, and size. */
 function headline(width: number, height: number, centerRatio = 0.445, sizeScale = 1.0) {
-  const baseSize = Math.max(50, Math.min(width * 0.13, height * 0.20, 160));
+  const baseSize = Math.max(54, Math.min(width * 0.14, height * 0.22, 175));
   const size = Math.round(baseSize * sizeScale);
   return { size, center: height * centerRatio };
 }
@@ -643,7 +643,7 @@ export default function InkBackground({
   fontFamily = "'Bebas Neue', sans-serif",
   fontWeight = 400,
   centerRatio = 0.445,
-  sizeScale = 1.12,
+  sizeScale = 1.20,
   accent = "#f59e0b",
   children,
   interactive = true,
