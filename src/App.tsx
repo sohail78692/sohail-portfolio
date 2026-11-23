@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import confetti from 'canvas-confetti';
 import InkBackground from './components/InkBackground';
 
 const REACTION_FRAMES = [
@@ -8,7 +7,7 @@ const REACTION_FRAMES = [
   'react_shades.png',
   'react_laugh.png',
   'react_thinking.png',
-  'react_silly.png',
+  'react_smirk.png',
   'react_surprised.png',
 ];
 
@@ -18,24 +17,54 @@ const ALL_FRAMES = [
   'dir_bottom_left.png', 'dir_bottom_center.png', 'dir_bottom_right.png',
   'react_blink.png', 'react_happy.png', 'react_wink.png',
   'react_surprised.png', 'react_laugh.png', 'react_smirk.png',
-  'react_shades.png', 'react_thinking.png', 'react_silly.png'
+  'react_shades.png', 'react_thinking.png'
 ];
 
 export default function App() {
   const [currentFrame, setCurrentFrame] = useState('/mascot/dir_center.png');
   const [isReacting, setIsReacting] = useState(false);
   const [isPoked, setIsPoked] = useState(false);
-  const [pokeCount, setPokeCount] = useState(0);
+  const [isHoveringMascot, setIsHoveringMascot] = useState(false);
 
   const lastDirectionRef = useRef('/mascot/dir_center.png');
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const hitMaskCache = useRef<Record<string, Uint8Array>>({});
 
-  // Preload all 18 frames into memory
+  // Preload all 18 frames into memory and build 100x100 alpha hitmasks
   useEffect(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 100;
+    canvas.height = 100;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
     ALL_FRAMES.forEach(f => {
       const img = new Image();
       img.src = `/mascot/${f}`;
+      img.onload = () => {
+        if (!ctx) return;
+        ctx.clearRect(0, 0, 100, 100);
+        ctx.drawImage(img, 0, 0, 100, 100);
+        const data = ctx.getImageData(0, 0, 100, 100).data;
+        const alphaMap = new Uint8Array(100 * 100);
+        for (let i = 0; i < 100 * 100; i++) {
+          alphaMap[i] = data[i * 4 + 3];
+        }
+        hitMaskCache.current[f] = alphaMap;
+      };
     });
+  }, []);
+
+  // Precise pixel alpha check so clicks in empty air near the mascot pass through
+  const isPixelOpaque = useCallback((framePath: string, u: number, v: number): boolean => {
+    const filename = framePath.split('/').pop() || '';
+    const alphaMap = hitMaskCache.current[filename];
+    if (!alphaMap) {
+      return u >= 0.24 && u <= 0.76 && v >= 0.15;
+    }
+    const x = Math.floor(Math.max(0, Math.min(99, u * 100)));
+    const y = Math.floor(Math.max(0, Math.min(99, v * 100)));
+    return alphaMap[y * 100 + x] > 35;
   }, []);
 
   // Natural Blinking Loop
@@ -82,9 +111,38 @@ export default function App() {
     }
   }, []);
 
-  // Real-Time 9-Direction Mouse Tracking Across the Entire Screen
+  // Poke Reaction Handler (Click on mascot directly)
+  const handlePoke = useCallback(() => {
+    setIsReacting(true);
+    setIsPoked(true);
+    playBoop(700 + Math.random() * 250);
+
+    // Pick random reaction frame
+    const randomFrame = REACTION_FRAMES[Math.floor(Math.random() * REACTION_FRAMES.length)];
+    setCurrentFrame(`/mascot/${randomFrame}`);
+
+    setTimeout(() => {
+      setIsPoked(false);
+      setIsReacting(false);
+      setCurrentFrame(lastDirectionRef.current);
+    }, 900);
+  }, [playBoop]);
+
+  // Real-Time 9-Direction Mouse Tracking and Hover Alpha Detection
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
+      // Hover detection: only show pointer cursor when directly over opaque mascot pixels
+      if (imgRef.current) {
+        const rect = imgRef.current.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        if (x >= 0 && x <= rect.width && y >= 0 && y <= rect.height) {
+          setIsHoveringMascot(isPixelOpaque(lastDirectionRef.current, x / rect.width, y / rect.height));
+        } else {
+          setIsHoveringMascot(false);
+        }
+      }
+
       if (isReacting) return;
 
       const normX = e.clientX / window.innerWidth;
@@ -116,38 +174,35 @@ export default function App() {
 
     window.addEventListener('mousemove', handleMouseMove);
     return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, [isReacting]);
+  }, [isReacting, isPixelOpaque]);
 
-  // Poke Reaction Handler (Click on mascot directly)
-  const handlePoke = () => {
-    setIsReacting(true);
-    setIsPoked(true);
-    setPokeCount(prev => prev + 1);
-    playBoop(700 + Math.random() * 250);
+  // Pixel-accurate mascot poke listener: clicks in transparent air pass right through to InkBackground
+  useEffect(() => {
+    const handlePointerDown = (e: PointerEvent) => {
+      if (!imgRef.current) return;
+      const rect = imgRef.current.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
 
-    // Pick random reaction frame
-    const randomFrame = REACTION_FRAMES[Math.floor(Math.random() * REACTION_FRAMES.length)];
-    setCurrentFrame(`/mascot/${randomFrame}`);
+      if (x >= 0 && x <= rect.width && y >= 0 && y <= rect.height) {
+        const u = x / rect.width;
+        const v = y / rect.height;
+        if (isPixelOpaque(lastDirectionRef.current, u, v)) {
+          handlePoke();
+          // Stop propagation so clicking the mascot doesn't stir the fluid or wash away the headline
+          e.stopPropagation();
+        }
+      }
+    };
 
-    // Confetti on milestone pokes
-    if ((pokeCount + 1) % 3 === 0) {
-      confetti({
-        particleCount: 50,
-        spread: 75,
-        origin: { y: 0.65 },
-        colors: ['#38bdf8', '#818cf8', '#c084fc', '#ffffff']
-      });
-    }
-
-    setTimeout(() => {
-      setIsPoked(false);
-      setIsReacting(false);
-      setCurrentFrame(lastDirectionRef.current);
-    }, 900);
-  };
+    window.addEventListener('pointerdown', handlePointerDown, true);
+    return () => window.removeEventListener('pointerdown', handlePointerDown, true);
+  }, [isPixelOpaque, handlePoke]);
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#07080c] flex flex-col justify-end items-center select-none font-sans">
+    <main className={`relative h-screen w-screen overflow-hidden bg-[#07080c] flex flex-col justify-end items-center select-none font-sans ${
+      isHoveringMascot ? 'cursor-pointer' : 'cursor-default'
+    }`}>
       
       {/* KokonutUI Fluid Ink Background - Directly Behind the Mascot */}
       <div className="absolute inset-0 z-0">
@@ -166,28 +221,24 @@ export default function App() {
       {/* Soft Ambient Mascot Stage Glow */}
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[720px] h-[350px] bg-gradient-to-t from-indigo-500/15 via-blue-500/10 to-transparent rounded-full blur-[140px] pointer-events-none z-10" />
 
-      {/* Mascot Layer Anchored Down at the Bottom */}
-      <div className="relative z-20 w-full flex flex-col items-center justify-end pb-0">
+      {/* Mascot Layer Anchored Down at the Bottom - Pointer events pass through to canvas */}
+      <div className="relative z-20 w-full flex flex-col items-center justify-end pb-0 pointer-events-none">
 
         {/* Mascot Figure with 9 Gaze Angles & Expressions */}
-        <div 
-          className="relative flex flex-col items-center select-none cursor-pointer group"
-          onClick={handlePoke}
-        >
-          {/* Subtle Ambient Backlight Halo */}
-          <div className="absolute -inset-8 bg-indigo-500/15 rounded-full blur-3xl opacity-50 group-hover:opacity-90 transition duration-500" />
+        <div className="relative flex flex-col items-center select-none pointer-events-none">
 
           {/* Sliced Sprite Display Anchored Down */}
           <div 
-            className={`relative w-[340px] h-[360px] sm:w-[420px] sm:h-[440px] md:w-[480px] md:h-[500px] transition-transform duration-100 ease-out ${
+            className={`relative w-[340px] h-[360px] sm:w-[420px] sm:h-[440px] md:w-[480px] md:h-[500px] transition-transform duration-100 ease-out pointer-events-none ${
               isPoked ? 'animate-squish' : ''
             }`}
           >
             <img 
+              ref={imgRef}
               key={currentFrame}
               src={currentFrame} 
               alt="Sohail Interactive Mascot" 
-              className="w-full h-full object-contain object-bottom drop-shadow-[0_20px_35px_rgba(0,0,0,0.6)] pointer-events-none"
+              className="w-full h-full object-contain object-bottom pointer-events-none"
             />
           </div>
 

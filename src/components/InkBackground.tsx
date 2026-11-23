@@ -52,8 +52,8 @@ const VELOCITY_FADE = 1.2;
 const CURL = 22;
 // The headline pulls its ink back at this rate per frame once left alone,
 // after this long.
-const GATHER = 0.06;
-const GATHER_AFTER = 1200;
+const GATHER = 0.08;
+const GATHER_AFTER = 800;
 // The loop stops after this long with nothing moving it.
 const SLEEP_AFTER = 5000;
 const STIR_FORCE = 5200;
@@ -99,7 +99,8 @@ void main() {
   vec2 p = vUv - point;
   p.x *= aspect;
   vec3 s = exp(-dot(p, p) / radius) * color;
-  o = vec4(texture(uTarget, vUv).xyz + s, 1.0);
+  vec3 cur = texture(uTarget, vUv).xyz;
+  o = vec4(clamp(cur + s, -450.0, 450.0), 1.0);
 }`,
   advect: `${HEAD}
 uniform sampler2D uVelocity;
@@ -109,7 +110,10 @@ uniform float dt;
 uniform float fade;
 void main() {
   vec2 coord = vUv - dt * texture(uVelocity, vUv).xy * simTexel;
-  o = texture(uSource, coord) / (1.0 + fade * dt);
+  vec4 s = texture(uSource, coord);
+  s.r = s.r / (1.0 + fade * dt);
+  s.g = s.g / (1.0 + fade * 3.8 * dt);
+  o = s;
 }`,
   divergence: `${HEAD}
 uniform sampler2D uVelocity;
@@ -200,9 +204,10 @@ void main() {
   vec4 d = texture(uDye, vUv);
   // A soft knee, so thin washes stay pale and dense ink goes solid.
   float a = smoothstep(0.02, 0.85, d.r);
-  float b = smoothstep(0.02, 0.85, d.g);
+  // Gentle translucent liquid wash for click drops so they don't overpower the screen
+  float b = smoothstep(0.04, 0.70, d.g);
   vec3 c = mix(paper, ink, a);
-  c = mix(c, accent, b * 0.92);
+  c = mix(c, accent, b * 0.75);
   o = vec4(c, 1.0);
 }`,
 };
@@ -806,16 +811,17 @@ export default function InkBackground({
       if (hand.down || hand.moved > now - 100) {
         active = now;
       }
-      // Hold off while someone is stirring, then ease the letters back.
+      // Hold off while someone is stirring, then ease the letters back over 1.2s (2s total).
+      // Continuous baseline gather ensures the text is magnetic and always gathers back in ~2s
       const idle = now - touched;
-      let gather = 0;
+      let gather = 0.035;
       if (idle > GATHER_AFTER) {
-        gather = GATHER * Math.min(1, (idle - GATHER_AFTER) / 1500);
+        gather = 0.035 + (GATHER - 0.035) * Math.min(1, (idle - GATHER_AFTER) / 1200);
       }
-      // The first second and a half is the bloom: the letters fill in fast.
+      // The first second is the bloom: the letters fill in fast.
       const age = now - born;
-      if (age < 1500) {
-        gather = Math.max(gather, 0.012 + (age / 1500) * GATHER);
+      if (age < 1200) {
+        gather = Math.max(gather, 0.015 + (age / 1200) * GATHER);
       }
       fluid.step(dt, gather);
       fluid.draw();
@@ -913,8 +919,10 @@ export default function InkBackground({
             hand.down ? [0, 0.08] : [0, 0],
             STIR_RADIUS
           );
-          touched = performance.now();
-          hand.moved = touched;
+          if (p.y >= 0.38) {
+            touched = performance.now();
+          }
+          hand.moved = performance.now();
         }
       }
       hand.x = p.x;
@@ -935,18 +943,18 @@ export default function InkBackground({
       hand.on = true;
       hand.x = p.x;
       hand.y = p.y;
-      // A drop: a dab of ink pushed out in a ring.
-      fluid.splat(p.x, p.y, 0, 0, [0, 0.65], DROP_RADIUS);
+      // A drop: a gentle, beautiful water ripple
+      fluid.splat(p.x, p.y, 0, 0, [0, 0.32], DROP_RADIUS * 0.65);
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
-        const r = 0.012;
+        const r = 0.008;
         fluid.splat(
           p.x + Math.cos(a) * r * (height / width),
           p.y + Math.sin(a) * r,
-          Math.cos(a) * 420,
-          Math.sin(a) * 420,
+          Math.cos(a) * 160,
+          Math.sin(a) * 160,
           [0, 0],
-          STIR_RADIUS * 0.6
+          STIR_RADIUS * 0.45
         );
       }
       touched = performance.now();
