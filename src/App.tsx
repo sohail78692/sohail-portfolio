@@ -149,14 +149,15 @@ export default function App() {
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#07080c] flex flex-col justify-end items-center select-none font-sans">
       
-      {/* KokonutUI Fluid Ink Background - Elegant Signature Headline */}
+      {/* KokonutUI Fluid Ink Background - Directly Behind the Mascot */}
       <div className="absolute inset-0 z-0">
         <InkBackground
           text="Sohail Akhtar"
           fontFamily="'Caveat', cursive"
           fontWeight={700}
-          centerRatio={0.24}
+          centerRatio={0.44}
           sizeScale={1.20}
+          wordGap={210}
           accent="#f59e0b"
           className="h-full w-full bg-[#07080c]"
         />
@@ -186,7 +187,7 @@ export default function App() {
               key={currentFrame}
               src={currentFrame} 
               alt="Sohail Interactive Mascot" 
-              className="w-full h-full object-contain object-bottom drop-shadow-[0_25px_45px_rgba(0,0,0,0.95)] pointer-events-none"
+              className="w-full h-full object-contain object-bottom drop-shadow-[0_20px_35px_rgba(0,0,0,0.6)] pointer-events-none"
             />
           </div>
 

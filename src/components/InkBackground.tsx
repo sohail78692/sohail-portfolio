@@ -20,10 +20,12 @@ export interface InkBackgroundProps {
   fontFamily?: string;
   /** Font weight for the mask (default: 400) */
   fontWeight?: string | number;
-  /** Vertical center position as a fraction of screen height (e.g. 0.42) */
+  /** Vertical center position as a fraction of screen height (e.g. 0.44) */
   centerRatio?: number;
   /** Scale multiplier for font size (default: 1.0) */
   sizeScale?: number;
+  /** Horizontal gap in pixels between two words to frame a centered mascot */
+  wordGap?: number;
   /**
    * Color of the ink a click drops. Leave it out for the same ink as the
    * headline.
@@ -589,7 +591,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
 }
 
 /** Where the headline sits: centre line as a share of the height, and size. */
-function headline(width: number, height: number, centerRatio = 0.24, sizeScale = 1.0) {
+function headline(width: number, height: number, centerRatio = 0.44, sizeScale = 1.0) {
   const baseSize = Math.max(54, Math.min(width * 0.14, height * 0.22, 175));
   const size = Math.round(baseSize * sizeScale);
   return { size, center: height * centerRatio };
@@ -603,8 +605,9 @@ function drawMask(
   height: number,
   font: string,
   weight: string | number = 700,
-  centerRatio = 0.24,
-  sizeScale = 1.0
+  centerRatio = 0.44,
+  sizeScale = 1.0,
+  wordGap = 0
 ) {
   const scale = DYE / Math.min(width, height);
   canvas.width = Math.round(width * scale);
@@ -623,27 +626,55 @@ function drawMask(
   // Accurately fit font without horizontal squishing
   let finalSize = size;
   ctx.font = `${weight} ${finalSize}px ${font}`;
-  const measured = ctx.measureText(text).width;
-  const maxAvailable = width * 0.94;
-  if (measured > maxAvailable) {
-    finalSize = Math.max(38, Math.floor(finalSize * (maxAvailable / measured)));
-    ctx.font = `${weight} ${finalSize}px ${font}`;
-  }
 
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  // A gentle soft edge so the ink bleeds naturally
-  ctx.filter = `blur(${Math.max(1.2, finalSize * 0.009)}px)`;
-  ctx.fillStyle = "white";
-  ctx.fillText(text, width / 2, center);
+  const parts = text.trim().split(/\s+/);
+  const effectiveGap = wordGap > 0 && parts.length === 2 ? Math.min(wordGap, width * 0.3) : 0;
+
+  if (effectiveGap > 0 && parts.length === 2) {
+    const [leftWord, rightWord] = parts;
+    const leftWidth = ctx.measureText(leftWord).width;
+    const rightWidth = ctx.measureText(rightWord).width;
+    const totalNeeded = leftWidth + rightWidth + effectiveGap;
+    const maxAvailable = width * 0.94;
+    if (totalNeeded > maxAvailable) {
+      finalSize = Math.max(38, Math.floor(finalSize * (maxAvailable / totalNeeded)));
+      ctx.font = `${weight} ${finalSize}px ${font}`;
+    }
+
+    ctx.textBaseline = "middle";
+    ctx.filter = `blur(${Math.max(1.2, finalSize * 0.009)}px)`;
+    ctx.fillStyle = "white";
+
+    // Left word ends just beside the center mascot
+    ctx.textAlign = "right";
+    ctx.fillText(leftWord, width / 2 - effectiveGap / 2, center);
+
+    // Right word starts just beside the center mascot
+    ctx.textAlign = "left";
+    ctx.fillText(rightWord, width / 2 + effectiveGap / 2, center);
+  } else {
+    const measured = ctx.measureText(text).width;
+    const maxAvailable = width * 0.94;
+    if (measured > maxAvailable) {
+      finalSize = Math.max(38, Math.floor(finalSize * (maxAvailable / measured)));
+      ctx.font = `${weight} ${finalSize}px ${font}`;
+    }
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.filter = `blur(${Math.max(1.2, finalSize * 0.009)}px)`;
+    ctx.fillStyle = "white";
+    ctx.fillText(text, width / 2, center);
+  }
 }
 
 export default function InkBackground({
   text = "Sohail Akhtar",
   fontFamily = "'Caveat', cursive",
   fontWeight = 700,
-  centerRatio = 0.24,
+  centerRatio = 0.44,
   sizeScale = 1.20,
+  wordGap = 210,
   accent = "#f59e0b",
   children,
   interactive = true,
@@ -729,7 +760,8 @@ export default function InkBackground({
         fontFamily || getComputedStyle(root).fontFamily,
         fontWeight,
         centerRatio,
-        sizeScale
+        sizeScale,
+        wordGap
       );
       fluid.setMask(maskCanvas);
       const { size, center } = headline(width, height, centerRatio, sizeScale);
@@ -938,7 +970,7 @@ export default function InkBackground({
       root.removeEventListener("pointercancel", onUp);
       fluid.destroy();
     };
-  }, [text, accent, interactive, fontFamily, fontWeight, centerRatio, sizeScale]);
+  }, [text, accent, interactive, fontFamily, fontWeight, centerRatio, sizeScale, wordGap]);
 
   return (
     <div
