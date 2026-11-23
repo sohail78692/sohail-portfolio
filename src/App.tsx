@@ -2,37 +2,6 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import InkBackground from './components/InkBackground';
 
-const FONT_PRESETS = [
-  {
-    name: 'Bebas Neue',
-    fontFamily: "'Bebas Neue', sans-serif",
-    fontWeight: 400,
-    text: 'SOHAIL AKHTAR',
-    label: 'Bebas Neue (Bold & Clean)',
-  },
-  {
-    name: 'Outfit',
-    fontFamily: "'Outfit', sans-serif",
-    fontWeight: 700,
-    text: 'Sohail Akhtar',
-    label: 'Outfit (Modern Geometric)',
-  },
-  {
-    name: 'Signature',
-    fontFamily: "'Caveat', cursive",
-    fontWeight: 700,
-    text: 'Sohail Akhtar',
-    label: 'Caveat (Handwritten Ink)',
-  },
-  {
-    name: 'Cormorant',
-    fontFamily: "'Cormorant Garamond', Georgia, serif",
-    fontWeight: 600,
-    text: 'Sohail Akhtar',
-    label: 'Cormorant (Luxury Editorial)',
-  },
-];
-
 const REACTION_FRAMES = [
   'react_happy.png',
   'react_wink.png',
@@ -57,9 +26,7 @@ export default function App() {
   const [isReacting, setIsReacting] = useState(false);
   const [isPoked, setIsPoked] = useState(false);
   const [pokeCount, setPokeCount] = useState(0);
-  const [activeFontIndex, setActiveFontIndex] = useState(0);
 
-  const activeFont = FONT_PRESETS[activeFontIndex];
   const lastDirectionRef = useRef('/mascot/dir_center.png');
   const audioCtxRef = useRef<AudioContext | null>(null);
 
@@ -182,34 +149,13 @@ export default function App() {
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#07080c] flex flex-col justify-end items-center select-none font-sans">
       
-      {/* Sleek Floating Font Switcher */}
-      <div className="absolute top-6 right-6 z-30 flex items-center gap-1.5 p-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10 shadow-2xl transition hover:border-white/20">
-        <span className="text-[11px] font-mono uppercase tracking-wider text-white/40 px-2 hidden sm:inline select-none">
-          Font
-        </span>
-        {FONT_PRESETS.map((font, idx) => (
-          <button
-            key={font.name}
-            onClick={() => setActiveFontIndex(idx)}
-            className={`px-3 py-1 text-xs rounded-full transition-all duration-200 cursor-pointer ${
-              activeFontIndex === idx 
-                ? 'bg-white/20 text-white font-medium border border-white/30 shadow-sm' 
-                : 'text-white/50 hover:text-white/80'
-            }`}
-          >
-            {font.name}
-          </button>
-        ))}
-      </div>
-
-      {/* KokonutUI Fluid Ink Background */}
+      {/* KokonutUI Fluid Ink Background - Elegant Signature Headline */}
       <div className="absolute inset-0 z-0">
         <InkBackground
-          key={activeFont.name}
-          text={activeFont.text}
-          fontFamily={activeFont.fontFamily}
-          fontWeight={activeFont.fontWeight}
-          centerRatio={0.445}
+          text="Sohail Akhtar"
+          fontFamily="'Caveat', cursive"
+          fontWeight={700}
+          centerRatio={0.24}
           sizeScale={1.20}
           accent="#f59e0b"
           className="h-full w-full bg-[#07080c]"

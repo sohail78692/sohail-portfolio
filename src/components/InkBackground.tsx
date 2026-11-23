@@ -589,7 +589,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
 }
 
 /** Where the headline sits: centre line as a share of the height, and size. */
-function headline(width: number, height: number, centerRatio = 0.445, sizeScale = 1.0) {
+function headline(width: number, height: number, centerRatio = 0.24, sizeScale = 1.0) {
   const baseSize = Math.max(54, Math.min(width * 0.14, height * 0.22, 175));
   const size = Math.round(baseSize * sizeScale);
   return { size, center: height * centerRatio };
@@ -602,8 +602,8 @@ function drawMask(
   width: number,
   height: number,
   font: string,
-  weight: string | number = 400,
-  centerRatio = 0.445,
+  weight: string | number = 700,
+  centerRatio = 0.24,
   sizeScale = 1.0
 ) {
   const scale = DYE / Math.min(width, height);
@@ -639,10 +639,10 @@ function drawMask(
 }
 
 export default function InkBackground({
-  text = "SOHAIL AKHTAR",
-  fontFamily = "'Bebas Neue', sans-serif",
-  fontWeight = 400,
-  centerRatio = 0.445,
+  text = "Sohail Akhtar",
+  fontFamily = "'Caveat', cursive",
+  fontWeight = 700,
+  centerRatio = 0.24,
   sizeScale = 1.20,
   accent = "#f59e0b",
   children,
