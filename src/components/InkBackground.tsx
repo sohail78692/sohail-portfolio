@@ -807,8 +807,19 @@ export default function InkBackground({
 
     const readColors = () => {
       if (isDisposed) return false;
-      const paper = getComputedStyle(paperRef.current as Element).color;
-      const ink = getComputedStyle(inkRef.current as Element).color;
+      const isDark = document.documentElement.classList.contains("dark");
+      let paper = "";
+      let ink = "";
+      try {
+        if (paperRef.current) paper = getComputedStyle(paperRef.current as Element).color;
+        if (inkRef.current) ink = getComputedStyle(inkRef.current as Element).color;
+      } catch {}
+      if (!paper || paper === "rgba(0, 0, 0, 0)" || paper === "transparent") {
+        paper = isDark ? "rgb(7, 8, 12)" : "rgb(248, 249, 251)";
+      }
+      if (!ink || ink === "rgba(0, 0, 0, 0)" || ink === "transparent" || ink === paper) {
+        ink = isDark ? "rgb(255, 255, 255)" : "rgb(12, 13, 18)";
+      }
       const key = `${paper}|${ink}|${accent}`;
       if (key === colorKey) {
         return false;
@@ -929,6 +940,11 @@ export default function InkBackground({
         if (!reduceMotion) {
           start();
         }
+      });
+      document.fonts.addEventListener?.("loadingdone", () => {
+        if (isDisposed || !visible) return;
+        build();
+        start();
       });
     }
 
@@ -1093,23 +1109,52 @@ export default function InkBackground({
       ref={rootRef}
     >
       {/* Theme colors for the shader: the paper and the ink. */}
-      <span className="hidden text-[#f8f9fb] dark:text-[#07080c]" ref={paperRef} />
-      <span className="hidden text-[#0c0d12] dark:text-white" ref={inkRef} />
+      <span className="sr-only text-[#f8f9fb] dark:text-[#07080c]" ref={paperRef} />
+      <span className="sr-only text-[#0c0d12] dark:text-white" ref={inkRef} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <canvas
           className="h-full w-full opacity-0 transition-opacity duration-500 ease-out"
           ref={canvasRef}
         />
       </div>
-      <h2
-        className={cn(
-          failed
-            ? "absolute inset-x-0 top-[35%] -translate-y-1/2 text-balance px-6 text-center font-semibold text-5xl tracking-tight sm:text-7xl"
-            : "sr-only"
-        )}
-      >
-        {text}
-      </h2>
+      {failed ? (
+        <div
+          className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
+          style={{
+            top: `${(centerRatio ?? 0.44) * 100}%`,
+            transform: `translateY(-50%) translateX(${offsetX ?? 0}px)`,
+          }}
+        >
+          {text.trim().split(/\s+/).length === 2 && (wordGap ?? 0) > 0 ? (
+            <div
+              className="flex items-center justify-between w-full max-w-[1280px] px-8 text-[#0c0d12] dark:text-white font-bold select-none"
+              style={{
+                fontFamily: fontFamily || "'Caveat', cursive",
+                fontSize: "clamp(3.5rem, 8.5vw, 7.5rem)",
+              }}
+            >
+              <span className="flex-1 text-right pr-14 sm:pr-20 md:pr-28">
+                {text.trim().split(/\s+/)[0]}
+              </span>
+              <span className="flex-1 text-left pl-14 sm:pl-20 md:pl-28">
+                {text.trim().split(/\s+/)[1]}
+              </span>
+            </div>
+          ) : (
+            <h2
+              className="text-[#0c0d12] dark:text-white font-bold text-center select-none"
+              style={{
+                fontFamily: fontFamily || "'Caveat', cursive",
+                fontSize: "clamp(3.5rem, 8.5vw, 7.5rem)",
+              }}
+            >
+              {text}
+            </h2>
+          )}
+        </div>
+      ) : (
+        <h2 className="sr-only">{text}</h2>
+      )}
       {children && (
         <div
           className="pointer-events-none absolute inset-x-0 flex justify-center px-6"

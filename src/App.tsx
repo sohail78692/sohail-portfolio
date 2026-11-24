@@ -40,6 +40,7 @@ export default function App() {
 
   const isIntroRef = useRef(true);
   const introTimeoutsRef = useRef<number[]>([]);
+  const lampTimeoutsRef = useRef<number[]>([]);
   const lastDirectionRef = useRef('/mascot/dir_center.png');
   const imgRef = useRef<HTMLImageElement | null>(null);
 
@@ -55,9 +56,59 @@ export default function App() {
     localStorage.setItem('theme', theme);
   }, [theme]);
 
+  // Clean up lamp reaction timeouts on unmount
+  useEffect(() => {
+    return () => {
+      lampTimeoutsRef.current.forEach(clearTimeout);
+    };
+  }, []);
+
   const handleToggleTheme = useCallback((forcedTheme?: 'dark' | 'light') => {
+    sounds.unlock();
+
+    // Cancel any intro if it's currently running so mascot responds immediately
+    if (isIntroRef.current) {
+      introTimeoutsRef.current.forEach(clearTimeout);
+      introTimeoutsRef.current = [];
+      isIntroRef.current = false;
+      setIsIntro(false);
+    }
+
+    // Cancel any previous lamp reaction timeouts
+    lampTimeoutsRef.current.forEach(clearTimeout);
+    lampTimeoutsRef.current = [];
+
     setTheme(prev => {
       const next = forcedTheme ?? (prev === 'dark' ? 'light' : 'dark');
+
+      setIsReacting(true);
+
+      if (next === 'light') {
+        // Turning light ON: Look up at lamp, then give a welcoming cheerful wink
+        setCurrentFrame('/mascot/dir_top_right.png');
+        const t1 = window.setTimeout(() => {
+          setCurrentFrame('/mascot/react_wink.png');
+          const t2 = window.setTimeout(() => {
+            setIsReacting(false);
+            setCurrentFrame(lastDirectionRef.current);
+          }, 950);
+          lampTimeoutsRef.current.push(t2);
+        }, 160);
+        lampTimeoutsRef.current.push(t1);
+      } else {
+        // Turning light OFF: Look up at lamp, then do a cozy peaceful blink
+        setCurrentFrame('/mascot/dir_top_right.png');
+        const t1 = window.setTimeout(() => {
+          setCurrentFrame('/mascot/react_blink.png');
+          const t2 = window.setTimeout(() => {
+            setIsReacting(false);
+            setCurrentFrame(lastDirectionRef.current);
+          }, 700);
+          lampTimeoutsRef.current.push(t2);
+        }, 160);
+        lampTimeoutsRef.current.push(t1);
+      }
+
       return next;
     });
   }, []);
@@ -124,6 +175,67 @@ export default function App() {
       }
       return next;
     });
+  }, []);
+
+  const hitCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Pixel-perfect alpha check so clicks on empty/transparent space around the mascot never trigger reactions
+  const checkMascotHit = useCallback((clientX: number, clientY: number) => {
+    const img = imgRef.current;
+    if (!img || !img.naturalWidth || !img.naturalHeight) return true;
+
+    const rect = img.getBoundingClientRect();
+    const clickX = clientX - rect.left;
+    const clickY = clientY - rect.top;
+
+    const imgAspect = img.naturalWidth / img.naturalHeight;
+    const boxAspect = rect.width / rect.height;
+
+    let renderW = rect.width;
+    let renderH = rect.height;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    if (boxAspect > imgAspect) {
+      renderH = rect.height;
+      renderW = renderH * imgAspect;
+      offsetX = (rect.width - renderW) / 2;
+      offsetY = rect.height - renderH;
+    } else {
+      renderW = rect.width;
+      renderH = renderW / imgAspect;
+      offsetX = 0;
+      offsetY = rect.height - renderH;
+    }
+
+    const relX = clickX - offsetX;
+    const relY = clickY - offsetY;
+
+    if (relX < 0 || relY < 0 || relX >= renderW || relY >= renderH) {
+      return false;
+    }
+
+    const pixelX = Math.floor((relX / renderW) * img.naturalWidth);
+    const pixelY = Math.floor((relY / renderH) * img.naturalHeight);
+
+    if (!hitCanvasRef.current) {
+      const c = document.createElement('canvas');
+      c.width = 1;
+      c.height = 1;
+      hitCanvasRef.current = c;
+    }
+
+    const ctx = hitCanvasRef.current.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return true;
+
+    try {
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.drawImage(img, pixelX, pixelY, 1, 1, 0, 0, 1, 1);
+      const alpha = ctx.getImageData(0, 0, 1, 1).data[3];
+      return alpha > 30;
+    } catch {
+      return true;
+    }
   }, []);
 
   // Poke Reaction Handler (Click on mascot directly)
@@ -229,7 +341,7 @@ export default function App() {
             size="fill"
             shade="dome"
             bulb="clear"
-            warmth={2700}
+            warmth={3400}
             sound={soundEnabled}
             on={theme === 'light'}
             onChange={(isLit) => {
@@ -266,13 +378,31 @@ export default function App() {
           {/* Interactive Mascot Display Anchored Down Responsively */}
           <div 
             onPointerDown={(e) => {
+              if (!checkMascotHit(e.clientX, e.clientY)) {
+                // Clicked on transparent empty space around mascot — forward to fluid ink background
+                const elements = document.elementsFromPoint(e.clientX, e.clientY);
+                const bg = elements.find(el => el !== e.currentTarget && !e.currentTarget.contains(el));
+                if (bg) {
+                  bg.dispatchEvent(new PointerEvent(e.type, e.nativeEvent));
+                }
+                return;
+              }
               e.stopPropagation();
               handlePoke();
             }}
+            onPointerMove={(e) => {
+              const isHit = checkMascotHit(e.clientX, e.clientY);
+              if (e.currentTarget.style.cursor !== (isHit ? 'pointer' : 'default')) {
+                e.currentTarget.style.cursor = isHit ? 'pointer' : 'default';
+              }
+            }}
             onClick={(e) => {
+              if (!checkMascotHit(e.clientX, e.clientY)) {
+                return;
+              }
               e.stopPropagation();
             }}
-            className={`relative w-[min(320px,82vw)] aspect-square xs:w-[360px] sm:w-[420px] md:w-[460px] lg:w-[480px] max-h-[48vh] landscape:max-h-[68vh] pointer-events-auto cursor-pointer select-none ${
+            className={`relative w-[min(320px,82vw)] aspect-square xs:w-[360px] sm:w-[420px] md:w-[460px] lg:w-[480px] max-h-[48vh] landscape:max-h-[68vh] pointer-events-auto select-none ${
               isIntro ? 'animate-entrance' : isPoked ? 'animate-squish' : ''
             }`}
             title="Click to poke Sohail!"
