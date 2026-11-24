@@ -974,6 +974,18 @@ export default function InkBackground({
       }
     }, 500);
 
+    // Instant theme change detection via class mutation on <html>
+    const themeObserver = new MutationObserver(() => {
+      if (isDisposed) return;
+      if (readColors() && !raf) {
+        fluid.draw();
+      }
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
     const local = (event: PointerEvent) => {
       const rect = root.getBoundingClientRect();
       return {
@@ -1062,6 +1074,7 @@ export default function InkBackground({
       intersection.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       window.clearInterval(colorTimer);
+      themeObserver.disconnect();
       root.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerleave", onLeave);
       root.removeEventListener("pointerdown", onDown);
@@ -1074,14 +1087,14 @@ export default function InkBackground({
   return (
     <div
       className={cn(
-        "relative h-full w-full touch-none overflow-hidden bg-[#07080c] text-white",
+        "relative h-full w-full touch-none overflow-hidden bg-[#f8f9fb] dark:bg-[#07080c] text-zinc-950 dark:text-white transition-colors duration-500",
         className
       )}
       ref={rootRef}
     >
       {/* Theme colors for the shader: the paper and the ink. */}
-      <span className="hidden text-[#07080c]" ref={paperRef} />
-      <span className="hidden text-white" ref={inkRef} />
+      <span className="hidden text-[#f8f9fb] dark:text-[#07080c]" ref={paperRef} />
+      <span className="hidden text-[#0c0d12] dark:text-white" ref={inkRef} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <canvas
           className="h-full w-full opacity-0 transition-opacity duration-500 ease-out"

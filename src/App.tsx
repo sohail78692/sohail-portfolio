@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import InkBackground from './components/InkBackground';
+import Navbar from './components/Navbar';
+import { PullCordLamp } from './components/ui/pull-cord-lamp';
+import { sounds } from './lib/sounds';
 
 const REACTION_FRAMES = [
   'react_happy.png',
@@ -25,13 +28,39 @@ export default function App() {
   const [isIntro, setIsIntro] = useState(true);
   const [isReacting, setIsReacting] = useState(false);
   const [isPoked, setIsPoked] = useState(false);
-  const [isHoveringMascot, setIsHoveringMascot] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('theme');
+      if (saved === 'light' || saved === 'dark') return saved;
+    }
+    return 'dark';
+  });
+  const [activeTab, setActiveTab] = useState('work');
 
   const isIntroRef = useRef(true);
+  const introTimeoutsRef = useRef<number[]>([]);
   const lastDirectionRef = useRef('/mascot/dir_center.png');
-  const audioCtxRef = useRef<AudioContext | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const hitMaskCache = useRef<Record<string, Uint8Array>>({});
+
+  // Synchronize dark/light theme class on document.documentElement
+  useEffect(() => {
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('light');
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.add('light');
+    }
+    localStorage.setItem('theme', theme);
+  }, [theme]);
+
+  const handleToggleTheme = useCallback((forcedTheme?: 'dark' | 'light') => {
+    setTheme(prev => {
+      const next = forcedTheme ?? (prev === 'dark' ? 'light' : 'dark');
+      return next;
+    });
+  }, []);
 
   // Entrance animation on mount / page reload - Smooth, luxurious cinematic pacing (~2.4s total)
   useEffect(() => {
@@ -54,46 +83,20 @@ export default function App() {
       setIsIntro(false);
     }, 2700);
 
+    introTimeoutsRef.current = [t1, t2];
+
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
   }, []);
 
-  // Preload all 18 frames into memory and build 100x100 alpha hitmasks
+  // Preload all 18 frames into memory for seamless, zero-flicker gaze tracking
   useEffect(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 100;
-    canvas.height = 100;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
     ALL_FRAMES.forEach(f => {
       const img = new Image();
       img.src = `/mascot/${f}`;
-      img.onload = () => {
-        if (!ctx) return;
-        ctx.clearRect(0, 0, 100, 100);
-        ctx.drawImage(img, 0, 0, 100, 100);
-        const data = ctx.getImageData(0, 0, 100, 100).data;
-        const alphaMap = new Uint8Array(100 * 100);
-        for (let i = 0; i < 100 * 100; i++) {
-          alphaMap[i] = data[i * 4 + 3];
-        }
-        hitMaskCache.current[f] = alphaMap;
-      };
     });
-  }, []);
-
-  // Precise pixel alpha check so clicks in empty air near the mascot pass through
-  const isPixelOpaque = useCallback((framePath: string, u: number, v: number): boolean => {
-    const filename = framePath.split('/').pop() || '';
-    const alphaMap = hitMaskCache.current[filename];
-    if (!alphaMap) {
-      return u >= 0.24 && u <= 0.76 && v >= 0.15;
-    }
-    const x = Math.floor(Math.max(0, Math.min(99, u * 100)));
-    const y = Math.floor(Math.max(0, Math.min(99, v * 100)));
-    return alphaMap[y * 100 + x] > 35;
   }, []);
 
   // Natural Blinking Loop
@@ -111,40 +114,35 @@ export default function App() {
     return () => clearInterval(blinkInterval);
   }, [isReacting]);
 
-  // Audio Synth for Satisfying Pops
-  const playBoop = useCallback((pitch = 600) => {
-    try {
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+  const handleToggleSound = useCallback(() => {
+    setSoundEnabled(prev => {
+      const next = !prev;
+      if (next) {
+        sounds.playChimeUp();
+      } else {
+        sounds.playMuteThud();
       }
-      const ctx = audioCtxRef.current;
-      if (ctx.state === 'suspended') ctx.resume();
-
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(pitch, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(pitch * 1.6, ctx.currentTime + 0.08);
-
-      gain.gain.setValueAtTime(0.14, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-
-      osc.start();
-      osc.stop(ctx.currentTime + 0.12);
-    } catch {
-      // AudioContext muted/unsupported
-    }
+      return next;
+    });
   }, []);
 
   // Poke Reaction Handler (Click on mascot directly)
   const handlePoke = useCallback(() => {
+    sounds.unlock();
+
+    // Cancel intro immediately so the mascot responds instantly on the very first touch
+    if (isIntroRef.current) {
+      introTimeoutsRef.current.forEach(clearTimeout);
+      introTimeoutsRef.current = [];
+      isIntroRef.current = false;
+      setIsIntro(false);
+    }
+
     setIsReacting(true);
     setIsPoked(true);
-    playBoop(700 + Math.random() * 250);
+    if (soundEnabled) {
+      sounds.playMascotPop();
+    }
 
     // Pick random reaction frame
     const randomFrame = REACTION_FRAMES[Math.floor(Math.random() * REACTION_FRAMES.length)];
@@ -155,23 +153,25 @@ export default function App() {
       setIsReacting(false);
       setCurrentFrame(lastDirectionRef.current);
     }, 900);
-  }, [playBoop]);
+  }, [soundEnabled]);
 
-  // Real-Time 9-Direction Pointer (Mouse & Touch) Tracking and Hover Alpha Detection
+  // Luxury mechanical switch click for tabs & buttons
+  const handlePlayClick = useCallback(() => {
+    if (soundEnabled) {
+      sounds.playTactileClick();
+    }
+  }, [soundEnabled]);
+
+  const handleNavigate = useCallback((section: string) => {
+    setActiveTab(section);
+    if (soundEnabled) {
+      sounds.playTactileClick();
+    }
+  }, [soundEnabled]);
+
+  // Real-Time 9-Direction Pointer (Mouse & Touch) Tracking
   useEffect(() => {
     const handlePointerMove = (e: PointerEvent) => {
-      // Hover detection: only show pointer cursor when directly over opaque mascot pixels
-      if (imgRef.current) {
-        const rect = imgRef.current.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        if (x >= 0 && x <= rect.width && y >= 0 && y <= rect.height) {
-          setIsHoveringMascot(isPixelOpaque(lastDirectionRef.current, x / rect.width, y / rect.height));
-        } else {
-          setIsHoveringMascot(false);
-        }
-      }
-
       if (isReacting || isIntroRef.current) return;
 
       const normX = e.clientX / window.innerWidth;
@@ -207,36 +207,39 @@ export default function App() {
 
     window.addEventListener('pointermove', handlePointerMove);
     return () => window.removeEventListener('pointermove', handlePointerMove);
-  }, [isReacting, isPixelOpaque]);
-
-  // Pixel-accurate mascot poke listener: clicks in transparent air pass right through to InkBackground
-  useEffect(() => {
-    const handlePointerDown = (e: PointerEvent) => {
-      if (isIntroRef.current || !imgRef.current) return;
-      const rect = imgRef.current.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-
-      if (x >= 0 && x <= rect.width && y >= 0 && y <= rect.height) {
-        const u = x / rect.width;
-        const v = y / rect.height;
-        if (isPixelOpaque(lastDirectionRef.current, u, v)) {
-          handlePoke();
-          // Stop propagation so clicking the mascot doesn't stir the fluid or wash away the headline
-          e.stopPropagation();
-        }
-      }
-    };
-
-    window.addEventListener('pointerdown', handlePointerDown, true);
-    return () => window.removeEventListener('pointerdown', handlePointerDown, true);
-  }, [isPixelOpaque, handlePoke, isIntro]);
+  }, [isReacting]);
 
   return (
-    <main className={`fixed inset-0 h-[100dvh] w-[100dvw] overflow-hidden bg-[#07080c] flex flex-col justify-end items-center select-none touch-none font-sans ${
-      isHoveringMascot ? 'cursor-pointer' : 'cursor-default'
-    }`}>
+    <main className="fixed inset-0 h-[100dvh] w-[100dvw] overflow-hidden bg-[#f8f9fb] dark:bg-[#07080c] flex flex-col justify-end items-center select-none touch-none font-sans cursor-default transition-colors duration-500">
       
+      {/* Floating Dynamic Island Top Navbar */}
+      <Navbar
+        activeTab={activeTab}
+        theme={theme}
+        soundEnabled={soundEnabled}
+        onToggleSound={handleToggleSound}
+        onNavigate={handleNavigate}
+        onPlayClick={handlePlayClick}
+      />
+
+      {/* 21st.dev / TactileUI Pull-Cord Pendant Lamp Theme Toggle */}
+      <div className="fixed top-0 right-1 sm:right-2 md:right-2.5 lg:right-6 xl:right-10 z-40 pointer-events-auto select-none drop-shadow-md overflow-visible">
+        <div className="w-[50px] h-[130px] sm:w-[82px] sm:h-[155px] lg:w-[92px] lg:h-[165px] overflow-visible">
+          <PullCordLamp
+            size="fill"
+            shade="dome"
+            bulb="clear"
+            warmth={2700}
+            sound={soundEnabled}
+            on={theme === 'light'}
+            onChange={(isLit) => {
+              handleToggleTheme(isLit ? 'light' : 'dark');
+            }}
+            label={theme === 'light' ? 'Turn off lamp (Dark Mode)' : 'Turn on lamp (Light Mode)'}
+          />
+        </div>
+      </div>
+
       {/* KokonutUI Fluid Ink Background - Directly Behind the Mascot */}
       <div className="absolute inset-0 z-0">
         <InkBackground
@@ -247,12 +250,12 @@ export default function App() {
           sizeScale={1.20}
           wordGap={210}
           offsetX={-28}
-          className="h-full w-full bg-[#07080c]"
+          className="h-full w-full bg-[#f8f9fb] dark:bg-[#07080c] transition-colors duration-500"
         />
       </div>
 
       {/* Soft Ambient Mascot Stage Glow */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[min(720px,100vw)] h-[min(350px,50vh)] bg-gradient-to-t from-indigo-500/15 via-blue-500/10 to-transparent rounded-full blur-[90px] sm:blur-[140px] pointer-events-none z-10 animate-fade-in" />
+      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[min(720px,100vw)] h-[min(350px,50vh)] bg-gradient-to-t from-blue-400/10 via-indigo-300/5 to-transparent dark:from-indigo-500/15 dark:via-blue-500/10 dark:to-transparent rounded-full blur-[90px] sm:blur-[140px] pointer-events-none z-10 transition-colors duration-500 animate-fade-in" />
 
       {/* Mascot Layer Anchored Down at the Bottom - Pointer events pass through to canvas */}
       <div className="relative z-20 w-full flex flex-col items-center justify-end pb-0 pointer-events-none">
@@ -260,18 +263,26 @@ export default function App() {
         {/* Mascot Figure with 9 Gaze Angles & Expressions */}
         <div className="relative flex flex-col items-center select-none pointer-events-none">
 
-          {/* Sliced Sprite Display Anchored Down Responsively */}
+          {/* Interactive Mascot Display Anchored Down Responsively */}
           <div 
-            className={`relative w-[min(300px,82vw)] h-[min(320px,46vh)] xs:w-[340px] xs:h-[360px] sm:w-[400px] sm:h-[420px] md:w-[460px] md:h-[480px] lg:w-[480px] lg:h-[500px] max-h-[48vh] landscape:max-h-[68vh] pointer-events-none ${
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              handlePoke();
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+            }}
+            className={`relative w-[min(320px,82vw)] aspect-square xs:w-[360px] sm:w-[420px] md:w-[460px] lg:w-[480px] max-h-[48vh] landscape:max-h-[68vh] pointer-events-auto cursor-pointer select-none ${
               isIntro ? 'animate-entrance' : isPoked ? 'animate-squish' : ''
             }`}
+            title="Click to poke Sohail!"
           >
             <img 
               ref={imgRef}
-              key={currentFrame}
               src={currentFrame} 
               alt="Sohail Interactive Mascot" 
-              className="w-full h-full object-contain object-bottom pointer-events-none"
+              className="w-full h-full object-contain object-bottom pointer-events-none select-none"
+              draggable={false}
             />
           </div>
 
