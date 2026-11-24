@@ -28,17 +28,20 @@
 
 @keyframes mascot-entrance {
   0% {
-    transform: translateY(115%);
+    transform: translateY(115%) scale(0.95, 1.05);
     opacity: 0;
   }
-  35% {
+  25% {
     opacity: 1;
   }
   75% {
-    transform: translateY(-8px);
+    transform: translateY(-10px) scale(1.03, 0.97);
+  }
+  90% {
+    transform: translateY(2px) scale(0.99, 1.01);
   }
   100% {
-    transform: translateY(0);
+    transform: translateY(0) scale(1, 1);
     opacity: 1;
   }
 }
@@ -62,7 +65,7 @@
 }
 
 .animate-entrance {
-  animation: mascot-entrance 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: mascot-entrance 1.55s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
   transform-origin: bottom center;
 }
 

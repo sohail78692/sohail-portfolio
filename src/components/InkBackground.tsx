@@ -190,10 +190,13 @@ void main() {
 uniform sampler2D uDye;
 uniform sampler2D uMask;
 uniform float rate;
+uniform float reveal;
 void main() {
   vec4 d = texture(uDye, vUv);
   float m = texture(uMask, vUv).r;
-  o = vec4(mix(d.r, m, rate), d.g, 0.0, 1.0);
+  float wipe = smoothstep(vUv.x - 0.10, vUv.x, reveal);
+  float targetInk = m * wipe;
+  o = vec4(mix(d.r, targetInk, rate), d.g, 0.0, 1.0);
 }`,
   display: `${HEAD}
 uniform sampler2D uDye;
@@ -291,7 +294,7 @@ interface Fluid {
     ink: number[],
     radius: number
   ) => void;
-  step: (dt: number, gather: number) => void;
+  step: (dt: number, gather: number, reveal?: number) => void;
   draw: () => void;
   destroy: () => void;
 }
@@ -437,18 +440,22 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
   const run = (name: ProgramName, texel: [number, number]): Program | null => {
     if (destroyed || gl.isContextLost()) return null;
     const p = programs[name];
-    if (!p?.program) return null;
+    if (!p?.program || !gl.isProgram(p.program)) return null;
     // biome-ignore lint/correctness/useHookAtTopLevel: WebGL's useProgram, not a React hook.
     gl.useProgram(p.program);
-    gl.uniform2f(p.uniforms.texel, texel[0], texel[1]);
+    if (p.uniforms.texel != null) {
+      gl.uniform2f(p.uniforms.texel, texel[0], texel[1]);
+    }
     unit = 0;
     return p;
   };
-  const bind = (p: Program | null, uniform: string, tex: WebGLTexture) => {
-    if (destroyed || !p || !tex || gl.isContextLost()) return;
+  const bind = (p: Program | null, uniform: string, tex: WebGLTexture | null) => {
+    if (destroyed || !p || !tex || gl.isContextLost() || !gl.isTexture(tex)) return;
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.uniform1i(p.uniforms[uniform], unit);
+    if (p.uniforms[uniform] != null) {
+      gl.uniform1i(p.uniforms[uniform], unit);
+    }
     unit++;
   };
   const blit = (out: Target | null, w?: number, h?: number) => {
@@ -480,7 +487,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       dye = double(dw, dh, gl.RGBA16F, gl.RGBA);
     },
     setMask(source) {
-      if (destroyed || !mask || gl.isContextLost()) return;
+      if (destroyed || !mask || gl.isContextLost() || !gl.isTexture(mask)) return;
       gl.bindTexture(gl.TEXTURE_2D, mask);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, source);
@@ -492,7 +499,8 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       accentColor = a;
     },
     splat(x, y, vx, vy, ink, radius) {
-      if (destroyed || !velocity?.read || !dye?.read || gl.isContextLost()) return;
+      if (destroyed || !velocity?.read?.tex || !dye?.read?.tex || gl.isContextLost()) return;
+      if (!gl.isTexture(velocity.read.tex) || !gl.isTexture(dye.read.tex)) return;
       const r = radius * (aspect > 1 ? aspect : 1);
       let p = run("splat", [1 / velocity.read.w, 1 / velocity.read.h]);
       if (!p) return;
@@ -515,7 +523,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
         dye.swap();
       }
     },
-    step(dt, gather) {
+    step(dt, gather, reveal = 1.15) {
       if (destroyed || !velocity?.read || !dye?.read || gl.isContextLost()) return;
       const sim: [number, number] = [1 / velocity.read.w, 1 / velocity.read.h];
       let p = run("curl", sim);
@@ -594,30 +602,34 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
         bind(p, "uDye", dye.read.tex);
         bind(p, "uMask", mask);
         gl.uniform1f(p.uniforms.rate, gather);
+        gl.uniform1f(p.uniforms.reveal, reveal);
         blit(dye.write);
         dye.swap();
       }
     },
     draw() {
-      if (destroyed || !dye?.read || gl.isContextLost()) return;
+      if (destroyed || !dye?.read?.tex || gl.isContextLost() || !gl.isTexture(dye.read.tex)) return;
       const p = run("display", [1 / dye.read.w, 1 / dye.read.h]);
       if (!p) return;
       bind(p, "uDye", dye.read.tex);
-      gl.uniform3fv(p.uniforms.paper, paper);
-      gl.uniform3fv(p.uniforms.ink, inkColor);
-      gl.uniform3fv(p.uniforms.accent, accentColor);
+      if (p.uniforms.paper != null) gl.uniform3fv(p.uniforms.paper, paper);
+      if (p.uniforms.ink != null) gl.uniform3fv(p.uniforms.ink, inkColor);
+      if (p.uniforms.accent != null) gl.uniform3fv(p.uniforms.accent, accentColor);
       blit(null, canvasW, canvasH);
     },
     destroy() {
       if (destroyed) return;
       destroyed = true;
       free();
-      if (mask) gl.deleteTexture(mask);
-      if (quad) gl.deleteBuffer(quad);
+      if (mask && gl.isTexture(mask)) gl.deleteTexture(mask);
+      if (quad && gl.isBuffer(quad)) gl.deleteBuffer(quad);
       for (const p of Object.values(programs)) {
-        if (p?.program) gl.deleteProgram(p.program);
+        if (p?.program && gl.isProgram(p.program)) {
+          gl.deleteProgram(p.program);
+          p.program = null as unknown as WebGLProgram;
+        }
       }
-      if (vertex) gl.deleteShader(vertex);
+      if (vertex && gl.isShader(vertex)) gl.deleteShader(vertex);
     },
   };
 }
@@ -838,29 +850,9 @@ export default function InkBackground({
       fluid.setMask(maskCanvas);
       const { size, center } = headline(width, height, centerRatio, sizeScale);
       setContentTop(center + size * 0.62);
-      // Reduced motion: the letters, already gathered, and no flow.
-      fluid.step(1 / 60, reduceMotion ? 1 : 0);
+      const isPastIntro = (performance.now() - born) > 2100;
+      fluid.step(1 / 60, reduceMotion || isPastIntro ? 1.0 : 0, reduceMotion || isPastIntro ? 1.15 : 0);
       fluid.draw();
-    };
-
-    // Ink drops land around the letters and the headline pulls them in.
-    const bloom = () => {
-      if (isDisposed) return;
-      const { size, center } = headline(width, height, centerRatio, sizeScale);
-      const y = 1 - center / height;
-      const cx = 0.5 + offsetX / Math.max(1, width);
-      for (let i = 0; i < 9; i++) {
-        const x = cx - 0.3 + (0.6 * (i + Math.random() * 0.6)) / 9;
-        const dy = ((Math.random() - 0.5) * size * 0.6) / height;
-        fluid.splat(
-          x,
-          y + dy,
-          (Math.random() - 0.5) * 320,
-          (Math.random() - 0.5) * 320,
-          [0.45, 0],
-          DROP_RADIUS * (0.6 + Math.random())
-        );
-      }
     };
 
     const frame = (now: number) => {
@@ -873,19 +865,42 @@ export default function InkBackground({
       if (hand.down || hand.moved > now - 100) {
         active = now;
       }
-      // Hold off while someone is stirring, then ease the letters back over 1.2s (2s total).
-      // Continuous baseline gather ensures the text is magnetic and always gathers back in ~2s
-      const idle = now - touched;
-      let gather = 0.035;
-      if (idle > GATHER_AFTER) {
-        gather = 0.035 + (GATHER - 0.035) * Math.min(1, (idle - GATHER_AFTER) / 1200);
-      }
-      // The first second is the bloom: the letters fill in fast.
+
       const age = now - born;
-      if (age < 1200) {
-        gather = Math.max(gather, 0.015 + (age / 1200) * GATHER);
+      let reveal = 1.18;
+      let gather = 0.035;
+
+      if (!reduceMotion && age < 2050) {
+        // Buttery smooth, slightly slower calligraphy write-in across 140ms to 1920ms (1780ms duration)
+        const progress = Math.max(0, Math.min(1, (age - 140) / 1780));
+        // Sinusoidal ease-in-out: starts gently, flows with bespoke handwriting grace, cushions into rest
+        const eased = 0.5 - 0.5 * Math.cos(progress * Math.PI);
+        reveal = eased * 1.18;
+        gather = 0.38; // Solid, defined ink flow as the stroke moves
+
+        // Subtle silk vapor trailing off the handwriting head
+        if (progress > 0.04 && progress < 0.96 && Math.random() < 0.28) {
+          const { center } = headline(width, height, centerRatio, sizeScale);
+          const y = 1 - center / height;
+          fluid.splat(
+            Math.max(0, Math.min(1, reveal - 0.04)),
+            y + (Math.random() - 0.5) * 0.02,
+            (Math.random() - 0.5) * 35,
+            12 + Math.random() * 20,
+            [0.05, 0],
+            DROP_RADIUS * 0.32
+          );
+        }
+      } else {
+        // Hold off while someone is stirring, then ease the letters back over 1.2s (2s total).
+        // Continuous baseline gather ensures the text is magnetic and always gathers back in ~2s
+        const idle = now - touched;
+        if (idle > GATHER_AFTER) {
+          gather = 0.035 + (GATHER - 0.035) * Math.min(1, (idle - GATHER_AFTER) / 1200);
+        }
       }
-      fluid.step(dt, gather);
+
+      fluid.step(dt, gather, reveal);
       fluid.draw();
       if (!isDisposed && (now - active < SLEEP_AFTER || age < 4000)) {
         raf = requestAnimationFrame(frame);
@@ -904,7 +919,6 @@ export default function InkBackground({
     build();
     canvas.style.opacity = "1";
     if (!reduceMotion) {
-      bloom();
       start();
     }
 
@@ -913,7 +927,6 @@ export default function InkBackground({
         if (isDisposed || !visible) return;
         build();
         if (!reduceMotion) {
-          bloom();
           start();
         }
       });

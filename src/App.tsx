@@ -33,7 +33,7 @@ export default function App() {
   const imgRef = useRef<HTMLImageElement | null>(null);
   const hitMaskCache = useRef<Record<string, Uint8Array>>({});
 
-  // Entrance animation on mount / page reload
+  // Entrance animation on mount / page reload - Smooth, luxurious cinematic pacing (~2.4s total)
   useEffect(() => {
     isIntroRef.current = true;
     setIsIntro(true);
@@ -41,18 +41,18 @@ export default function App() {
     // 1. Starts with a warm cheerful smile as he slides up from below the floor
     setCurrentFrame('/mascot/react_happy.png');
 
-    // 2. As he docks into position, gives a welcoming wink
+    // 2. As he cushions smoothly into position (~1.8s), gives a welcoming wink
     const t1 = setTimeout(() => {
       setCurrentFrame('/mascot/react_wink.png');
-    }, 700);
+    }, 1800);
 
-    // 3. Settles into centered gaze and hands off to interactive mouse tracking immediately
+    // 3. Settles into centered gaze and hands off to interactive tracking (~2.7s)
     const t2 = setTimeout(() => {
       setCurrentFrame('/mascot/dir_center.png');
       lastDirectionRef.current = '/mascot/dir_center.png';
       isIntroRef.current = false;
       setIsIntro(false);
-    }, 1250);
+    }, 2700);
 
     return () => {
       clearTimeout(t1);
