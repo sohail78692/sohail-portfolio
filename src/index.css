@@ -170,6 +170,26 @@
   }
 }
 
+@keyframes crown-hover {
+  0%, 100% {
+    transform: translateY(0px) rotate(-10.5deg);
+  }
+  50% {
+    transform: translateY(-4.5px) rotate(-13deg);
+  }
+}
+
+@keyframes crown-fade-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .animate-lamp-hint {
   animation: lamp-hint-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -180,6 +200,14 @@
 
 .animate-arrow-bob {
   animation: arrow-bob 1.6s ease-in-out infinite;
+}
+
+.animate-crown-hover {
+  animation: crown-hover 3.2s ease-in-out infinite;
+}
+
+.animate-crown-enter {
+  animation: crown-fade-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both;
 }
 
 .glass-surface {

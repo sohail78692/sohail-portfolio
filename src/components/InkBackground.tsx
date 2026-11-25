@@ -55,8 +55,6 @@ const CURL = 22;
 // after this long.
 const GATHER = 0.08;
 const GATHER_AFTER = 800;
-// The loop stops after this long with nothing moving it.
-const SLEEP_AFTER = 5000;
 const STIR_FORCE = 5200;
 const STIR_RADIUS = 0.0018;
 const DROP_RADIUS = 0.0035;
@@ -185,18 +183,34 @@ uniform float value;
 void main() {
   o = value * texture(uTarget, vUv);
 }`,
-  // Pulls the headline's ink (red channel) back toward the letters. Dropped
-  // ink (green) is left to drift and fade.
+  // Pulls the headline's ink (red channel) back toward the letters and hovering crown.
+  // Dropped ink (green) is left to drift and fade.
   gather: `${HEAD}
 uniform sampler2D uDye;
 uniform sampler2D uMask;
+uniform sampler2D uCrownMask;
+uniform vec2 crownCenter;
+uniform vec2 crownOffset;
+uniform float crownAngle;
+uniform float crownAspect;
 uniform float rate;
 uniform float reveal;
 void main() {
   vec4 d = texture(uDye, vUv);
   float m = texture(uMask, vUv).r;
+  vec2 cp = vUv - crownCenter - crownOffset;
+  cp.x *= crownAspect;
+  float cs = cos(crownAngle);
+  float sn = sin(crownAngle);
+  vec2 rcp = vec2(cp.x * cs + cp.y * sn, -cp.x * sn + cp.y * cs);
+  rcp.x /= crownAspect;
+  vec2 cuv = rcp + crownCenter;
+  float c = (cuv.x >= 0.0 && cuv.x <= 1.0 && cuv.y >= 0.0 && cuv.y <= 1.0)
+    ? texture(uCrownMask, cuv).r
+    : 0.0;
+  float combined = max(m, c);
   float wipe = smoothstep(vUv.x - 0.10, vUv.x, reveal);
-  float targetInk = m * wipe;
+  float targetInk = combined * wipe;
   o = vec4(mix(d.r, targetInk, rate), d.g, 0.0, 1.0);
 }`,
   display: `${HEAD}
@@ -283,9 +297,18 @@ function toRgb(color: string, probe: CanvasRenderingContext2D) {
   return [r / 255, g / 255, b / 255];
 }
 
+interface CrownMotion {
+  centerX: number;
+  centerY: number;
+  offsetX: number;
+  offsetY: number;
+  angle: number;
+}
+
 interface Fluid {
   resize: (w: number, h: number) => void;
   setMask: (source: HTMLCanvasElement) => void;
+  setCrownMask: (source: HTMLCanvasElement) => void;
   setColors: (paper: number[], ink: number[], accent: number[]) => void;
   splat: (
     x: number,
@@ -295,7 +318,7 @@ interface Fluid {
     ink: number[],
     radius: number
   ) => void;
-  step: (dt: number, gather: number, reveal?: number) => void;
+  step: (dt: number, gather: number, reveal?: number, crown?: CrownMotion) => void;
   draw: () => void;
   destroy: () => void;
 }
@@ -420,6 +443,24 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
     new Uint8Array([0])
   );
 
+  const crownMask = gl.createTexture() as WebGLTexture;
+  gl.bindTexture(gl.TEXTURE_2D, crownMask);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.R8,
+    1,
+    1,
+    0,
+    gl.RED,
+    gl.UNSIGNED_BYTE,
+    new Uint8Array([0])
+  );
+
   const free = () => {
     for (const t of textures) {
       gl.deleteTexture(t);
@@ -494,6 +535,13 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, source);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     },
+    setCrownMask(source) {
+      if (destroyed || !crownMask || gl.isContextLost() || !gl.isTexture(crownMask)) return;
+      gl.bindTexture(gl.TEXTURE_2D, crownMask);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, source);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    },
     setColors(p, i, a) {
       paper = p;
       inkColor = i;
@@ -524,7 +572,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
         dye.swap();
       }
     },
-    step(dt, gather, reveal = 1.15) {
+    step(dt, gather, reveal = 1.15, crownMotion) {
       if (destroyed || !velocity?.read || !dye?.read || gl.isContextLost()) return;
       const sim: [number, number] = [1 / velocity.read.w, 1 / velocity.read.h];
       let p = run("curl", sim);
@@ -602,6 +650,11 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
         if (!p) return;
         bind(p, "uDye", dye.read.tex);
         bind(p, "uMask", mask);
+        bind(p, "uCrownMask", crownMask);
+        gl.uniform2f(p.uniforms.crownCenter, crownMotion?.centerX ?? 0.5, crownMotion?.centerY ?? 0.5);
+        gl.uniform2f(p.uniforms.crownOffset, crownMotion?.offsetX ?? 0, crownMotion?.offsetY ?? 0);
+        gl.uniform1f(p.uniforms.crownAngle, crownMotion?.angle ?? 0);
+        gl.uniform1f(p.uniforms.crownAspect, aspect);
         gl.uniform1f(p.uniforms.rate, gather);
         gl.uniform1f(p.uniforms.reveal, reveal);
         blit(dye.write);
@@ -623,6 +676,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       destroyed = true;
       free();
       if (mask && gl.isTexture(mask)) gl.deleteTexture(mask);
+      if (crownMask && gl.isTexture(crownMask)) gl.deleteTexture(crownMask);
       if (quad && gl.isBuffer(quad)) gl.deleteBuffer(quad);
       for (const p of Object.values(programs)) {
         if (p?.program && gl.isProgram(p.program)) {
@@ -666,6 +720,91 @@ function headline(width: number, height: number, centerRatio = 0.46, sizeScale =
   return { size, center: height * effectiveCenterRatio };
 }
 
+interface CrownLayout {
+  x: number;
+  y: number;
+  size: number;
+}
+
+/** Draws the hand-drawn 3-peak crown into its own WebGL mask canvas so it hovers and reacts to fluid ink. */
+function drawCrownMask(
+  canvas: HTMLCanvasElement,
+  crown: CrownLayout | null,
+  width: number,
+  height: number
+) {
+  const scale = DYE / Math.min(width, height);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 0, width, height);
+  if (!crown) return;
+
+  ctx.save();
+  // Match the SVG overlay anchor: (0,0) of viewBox("-80 -56 160 80") sits at (crown.x, crown.y)
+  // Wait: translate(-50%, -70%) on box 160x80 puts viewBox (0, 0) at (50%, 70%),
+  // and box center (0, -16) is the rotation pivot, or (crown.x, crown.y) is close enough.
+  ctx.translate(crown.x, crown.y);
+  ctx.rotate((-10.5 * Math.PI) / 180);
+  const s = crown.size / 100;
+  ctx.scale(s, s);
+
+  ctx.strokeStyle = "white";
+  ctx.fillStyle = "white";
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // Main crown silhouette (3 peaks + arched base)
+  ctx.lineWidth = 5.2;
+  ctx.beginPath();
+  ctx.moveTo(-42, 18);
+  ctx.lineTo(-48, -34);
+  ctx.lineTo(-19, -4);
+  ctx.lineTo(0, -48);
+  ctx.lineTo(19, -4);
+  ctx.lineTo(48, -30);
+  ctx.lineTo(40, 18);
+  ctx.quadraticCurveTo(0, 2, -42, 18);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Inner curved band rim
+  ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  ctx.moveTo(-36, 10);
+  ctx.quadraticCurveTo(0, -4, 35, 10);
+  ctx.stroke();
+
+  // 3 pearl dots crowning the tips
+  for (const [cx, cy] of [
+    [-48, -37],
+    [0, -52],
+    [48, -33],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Crisp radiating accent ticks
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(-66, -24);
+  ctx.lineTo(-78, -32);
+  ctx.moveTo(-64, -5);
+  ctx.lineTo(-77, -6);
+  ctx.moveTo(65, -22);
+  ctx.lineTo(77, -30);
+  ctx.moveTo(64, -4);
+  ctx.lineTo(76, -5);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 /** Draws a tapered, upward-arching calligraphic swoosh underline beneath text. */
 function drawCurvedSwoosh(
   ctx: CanvasRenderingContext2D,
@@ -685,7 +824,7 @@ function drawCurvedSwoosh(
   ctx.fill();
 }
 
-/** Writes the headline into a canvas as soft white letters on black without squishing. */
+/** Writes the headline into a canvas as soft white letters on black and returns crown anchor metrics. */
 function drawMask(
   canvas: HTMLCanvasElement,
   text: string,
@@ -697,20 +836,20 @@ function drawMask(
   sizeScale = 1.0,
   wordGap = 0,
   offsetX = 0
-) {
+): CrownLayout | null {
   const scale = DYE / Math.min(width, height);
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   const ctx = canvas.getContext("2d");
   if (!ctx) {
-    return;
+    return null;
   }
   const { size, center } = headline(width, height, centerRatio, sizeScale);
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.fillStyle = "black";
   ctx.fillRect(0, 0, width, height);
 
-  if (!text.trim()) return;
+  if (!text.trim()) return null;
 
   const isPortrait = height >= width;
   const isSmallPortrait = isPortrait && width < 960;
@@ -776,6 +915,16 @@ function drawMask(
     ctx.textAlign = "right";
     ctx.fillText(leftWord, leftEndX, center);
 
+    // Compute crown anchor perched cleanly above the crest/arch of 'S'
+    const firstCharMetrics = ctx.measureText(leftWord[0] ?? "S");
+    const sTopY = center - (firstCharMetrics.actualBoundingBoxAscent || finalSize * 0.38);
+    const crownSize = Math.max(24, finalSize * 0.36);
+    const crownAnchor: CrownLayout = {
+      x: leftStartX + firstCharMetrics.width * 0.60,
+      y: sTopY - crownSize * 0.26,
+      size: crownSize,
+    };
+
     // Right word starts cleanly beside the mascot (giving Allura's capital "A" curl plenty of breathing room)
     const rightStartX = centerX + dynamicGap / 2 + Math.max(8, rightOverhangL * 1.15);
     const rightEndX = rightStartX + rightAdvance;
@@ -802,6 +951,8 @@ function drawMask(
       archH,
       swooshThick
     );
+
+    return crownAnchor;
   } else {
     // Single unified signature centered cleanly above mascot (mobile & tablet portrait)
     const centerX = width / 2;
@@ -818,6 +969,18 @@ function drawMask(
     ctx.fillStyle = "white";
     ctx.fillText(text, centerX, center);
 
+    // Compute crown anchor perched cleanly above the crest/arch of 'S' on mobile / tablet portrait
+    const fullAdvance = ctx.measureText(text).width;
+    const textStartX = centerX - fullAdvance / 2;
+    const firstCharMetrics = ctx.measureText(text[0] ?? "S");
+    const sTopY = center - (firstCharMetrics.actualBoundingBoxAscent || finalSize * 0.38);
+    const crownSize = Math.max(22, finalSize * 0.36);
+    const crownAnchor: CrownLayout = {
+      x: textStartX + firstCharMetrics.width * 0.60,
+      y: sTopY - crownSize * 0.26,
+      size: crownSize,
+    };
+
     const swooshBaseY = center + finalSize * 0.36;
     drawCurvedSwoosh(
       ctx,
@@ -827,6 +990,8 @@ function drawMask(
       finalSize * 0.095,
       Math.max(2, finalSize * 0.032)
     );
+
+    return crownAnchor;
   }
 }
 
@@ -849,6 +1014,7 @@ export default function InkBackground({
   const inkRef = useRef<HTMLSpanElement>(null);
   const [failed, setFailed] = useState(false);
   const [contentTop, setContentTop] = useState<number | null>(null);
+  const [crown, setCrown] = useState<CrownLayout | null>(null);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -874,6 +1040,8 @@ export default function InkBackground({
       "(prefers-reduced-motion: reduce)"
     ).matches;
     const maskCanvas = document.createElement("canvas");
+    const crownCanvas = document.createElement("canvas");
+    let currentCrown: CrownLayout | null = null;
 
     let isDisposed = false;
     let width = 0;
@@ -882,11 +1050,10 @@ export default function InkBackground({
     let last = 0;
     let visible = true;
     let colorKey = "";
-    // Time of the last stir, and of the last thing that moved the fluid.
+    // Time of the last stir.
     let touched = -Number.POSITIVE_INFINITY;
-    let active = performance.now();
     let born = performance.now();
-    const hand = { x: 0, y: 0, on: false, down: false, moved: 0 };
+    const hand = { x: 0, y: 0, on: false, down: false };
 
     const readColors = () => {
       if (isDisposed) return false;
@@ -929,7 +1096,7 @@ export default function InkBackground({
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       fluid.resize(canvas.width, canvas.height);
-      drawMask(
+      const nextCrown = drawMask(
         maskCanvas,
         text,
         width,
@@ -941,11 +1108,33 @@ export default function InkBackground({
         wordGap,
         offsetX
       );
+      currentCrown = nextCrown;
+      drawCrownMask(crownCanvas, nextCrown, width, height);
+      if (nextCrown) {
+        setCrown(prev =>
+          prev &&
+          Math.abs(prev.x - nextCrown.x) < 0.5 &&
+          Math.abs(prev.y - nextCrown.y) < 0.5 &&
+          Math.abs(prev.size - nextCrown.size) < 0.5
+            ? prev
+            : nextCrown
+        );
+      }
       fluid.setMask(maskCanvas);
+      fluid.setCrownMask(crownCanvas);
       const { size, center } = headline(width, height, centerRatio, sizeScale);
       setContentTop(center + size * 0.62);
       const isPastIntro = (performance.now() - born) > 2100;
-      fluid.step(1 / 60, reduceMotion || isPastIntro ? 1.0 : 0, reduceMotion || isPastIntro ? 1.15 : 0);
+      const baseCrownMotion: CrownMotion | undefined = nextCrown
+        ? {
+            centerX: nextCrown.x / width,
+            centerY: 1 - nextCrown.y / height,
+            offsetX: 0,
+            offsetY: 0,
+            angle: 0,
+          }
+        : undefined;
+      fluid.step(1 / 60, reduceMotion || isPastIntro ? 1.0 : 0, reduceMotion || isPastIntro ? 1.15 : 0, baseCrownMotion);
       fluid.draw();
     };
 
@@ -956,9 +1145,6 @@ export default function InkBackground({
       }
       const dt = Math.min((now - (last || now - 16)) / 1000, 1 / 30);
       last = now;
-      if (hand.down || hand.moved > now - 100) {
-        active = now;
-      }
 
       const age = now - born;
       let reveal = 1.18;
@@ -993,9 +1179,24 @@ export default function InkBackground({
         }
       }
 
-      fluid.step(dt, gather, reveal);
+      // Gentle continuous crown hover (3.2s period, ~4.5px lift + 2.5deg subtle tilt)
+      let crownMotion: CrownMotion | undefined;
+      if (currentCrown && width > 0 && height > 0) {
+        const hoverPhase = 0.5 - 0.5 * Math.cos((age / 3200) * Math.PI * 2);
+        const liftPx = reduceMotion ? 0 : hoverPhase * 4.5;
+        const tiltRad = reduceMotion ? 0 : hoverPhase * ((2.5 * Math.PI) / 180);
+        crownMotion = {
+          centerX: currentCrown.x / width,
+          centerY: 1 - currentCrown.y / height,
+          offsetX: 0,
+          offsetY: liftPx / height,
+          angle: tiltRad,
+        };
+      }
+
+      fluid.step(dt, gather, reveal, crownMotion);
       fluid.draw();
-      if (!isDisposed && (now - active < SLEEP_AFTER || age < 1600)) {
+      if (!isDisposed && visible && !reduceMotion) {
         raf = requestAnimationFrame(frame);
       }
     };
@@ -1013,7 +1214,6 @@ export default function InkBackground({
     const initRender = () => {
       if (isDisposed) return;
       born = performance.now();
-      active = born;
       build();
       canvas.style.opacity = "1";
       if (!reduceMotion) {
@@ -1040,7 +1240,6 @@ export default function InkBackground({
         Math.abs(rect.height - height) > 1
       ) {
         build();
-        active = performance.now();
         touched = -Number.POSITIVE_INFINITY;
         start();
       }
@@ -1108,7 +1307,6 @@ export default function InkBackground({
           if (p.y >= 0.38) {
             touched = now;
           }
-          hand.moved = now;
         }
       }
       hand.x = p.x;
@@ -1145,7 +1343,6 @@ export default function InkBackground({
         );
       }
       touched = performance.now();
-      active = touched;
       start();
     };
     const onUp = () => {
@@ -1195,6 +1392,55 @@ export default function InkBackground({
           ref={canvasRef}
         />
       </div>
+      {/* Fallback SVG crown only when WebGL2 is unavailable (otherwise rendered in fluid ink shader) */}
+      {failed && crown && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute z-10 text-[#0c0d12] dark:text-white transition-colors duration-500"
+          style={{
+            left: `${crown.x}px`,
+            top: `${crown.y}px`,
+            width: `${crown.size * 1.6}px`,
+            height: `${crown.size * 0.8}px`,
+            transform: "translate(-50%, -70%)",
+          }}
+        >
+          <div className="w-full h-full animate-crown-enter motion-reduce:animate-none">
+            <svg
+              viewBox="-80 -56 160 80"
+              fill="none"
+              className="w-full h-full overflow-visible animate-crown-hover motion-reduce:animate-none"
+            >
+              {/* Main crown silhouette (3 peaks + arched base) */}
+              <path
+                d="M -42 18 L -48 -34 L -19 -4 L 0 -48 L 19 -4 L 48 -30 L 40 18 Q 0 2 -42 18 Z"
+                stroke="currentColor"
+                strokeWidth="5.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              {/* Inner curved band rim */}
+              <path
+                d="M -36 10 Q 0 -4 35 10"
+                stroke="currentColor"
+                strokeWidth="3.4"
+                strokeLinecap="round"
+              />
+              {/* 3 pearl dots crowning the tips */}
+              <circle cx="-48" cy="-37" r="4.4" fill="currentColor" />
+              <circle cx="0" cy="-52" r="4.4" fill="currentColor" />
+              <circle cx="48" cy="-33" r="4.4" fill="currentColor" />
+              {/* Crisp radiating accent ticks */}
+              <path
+                d="M -66 -24 L -78 -32 M -64 -5 L -77 -6 M 65 -22 L 77 -30 M 64 -4 L 76 -5"
+                stroke="currentColor"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+              />
+            </svg>
+          </div>
+        </div>
+      )}
       {failed ? (
         <div
           className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
