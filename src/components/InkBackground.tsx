@@ -42,9 +42,10 @@ export interface InkBackgroundProps {
 
 // The velocity field is solved on a grid this many cells on its short side;
 // the ink is drawn on a finer one.
-const SIM = 128;
-const DYE = 512;
-const PRESSURE_ITERATIONS = 20;
+const isMobileViewport = typeof window !== "undefined" && window.innerWidth < 768;
+const SIM = isMobileViewport ? 64 : 96;
+const DYE = isMobileViewport ? 256 : 384;
+const PRESSURE_ITERATIONS = isMobileViewport ? 6 : 10;
 // How fast stirred ink fades away, and how fast velocity calms down.
 const DYE_FADE = 0.35;
 const VELOCITY_FADE = 1.2;
@@ -802,7 +803,7 @@ export default function InkBackground({
     // Time of the last stir, and of the last thing that moved the fluid.
     let touched = -Number.POSITIVE_INFINITY;
     let active = performance.now();
-    const born = performance.now();
+    let born = performance.now();
     const hand = { x: 0, y: 0, on: false, down: false, moved: 0 };
 
     const readColors = () => {
@@ -842,7 +843,7 @@ export default function InkBackground({
       if (width < 2 || height < 2) {
         return;
       }
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       fluid.resize(canvas.width, canvas.height);
@@ -881,12 +882,11 @@ export default function InkBackground({
       let reveal = 1.18;
       let gather = 0.035;
 
-      if (!reduceMotion && age < 2050) {
-        // Buttery smooth, slightly slower calligraphy write-in across 140ms to 1920ms (1780ms duration)
-        const progress = Math.max(0, Math.min(1, (age - 140) / 1780));
-        // Sinusoidal ease-in-out: starts gently, flows with bespoke handwriting grace, cushions into rest
+      if (!reduceMotion && age < 1200) {
+        // Fast, smooth calligraphy write-in across 0ms to 1100ms
+        const progress = Math.max(0, Math.min(1, age / 1100));
         const eased = 0.5 - 0.5 * Math.cos(progress * Math.PI);
-        reveal = eased * 1.18;
+        reveal = 0.25 + eased * 0.93;
         gather = 0.38; // Solid, defined ink flow as the stroke moves
 
         // Subtle silk vapor trailing off the handwriting head
@@ -913,7 +913,7 @@ export default function InkBackground({
 
       fluid.step(dt, gather, reveal);
       fluid.draw();
-      if (!isDisposed && (now - active < SLEEP_AFTER || age < 4000)) {
+      if (!isDisposed && (now - active < SLEEP_AFTER || age < 1600)) {
         raf = requestAnimationFrame(frame);
       }
     };
@@ -927,25 +927,27 @@ export default function InkBackground({
     };
 
     readColors();
-    build();
-    canvas.style.opacity = "1";
-    if (!reduceMotion) {
-      start();
-    }
 
-    if (document.fonts) {
-      document.fonts.ready.then(() => {
-        if (isDisposed || !visible) return;
-        build();
-        if (!reduceMotion) {
-          start();
-        }
-      });
-      document.fonts.addEventListener?.("loadingdone", () => {
-        if (isDisposed || !visible) return;
-        build();
+    const initRender = () => {
+      if (isDisposed) return;
+      born = performance.now();
+      active = born;
+      build();
+      canvas.style.opacity = "1";
+      if (!reduceMotion) {
         start();
-      });
+      }
+    };
+
+    const targetFont = `${fontWeight || 700} 48px ${fontFamily || "'Caveat', cursive"}`;
+    if (document.fonts && !document.fonts.check(targetFont)) {
+      // Wait for the signature font to load before first canvas draw so fallback font never flashes
+      Promise.race([
+        document.fonts.load(targetFont).then(() => document.fonts.ready),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
+      ]).then(initRender);
+    } else {
+      initRender();
     }
 
     const resizeObserver = new ResizeObserver(() => {
@@ -979,17 +981,6 @@ export default function InkBackground({
     };
     document.addEventListener("visibilitychange", onVisibility);
 
-    // Follow light and dark mode without asking the app for a theme. Only
-    // checked while the background is on screen.
-    const colorTimer = window.setInterval(() => {
-      if (isDisposed || !visible) {
-        return;
-      }
-      if (readColors() && !raf) {
-        fluid.draw();
-      }
-    }, 500);
-
     // Instant theme change detection via class mutation on <html>
     const themeObserver = new MutationObserver(() => {
       if (isDisposed) return;
@@ -1003,15 +994,21 @@ export default function InkBackground({
     });
 
     const local = (event: PointerEvent) => {
-      const rect = root.getBoundingClientRect();
+      const w = width || window.innerWidth || 1;
+      const h = height || window.innerHeight || 1;
       return {
-        x: (event.clientX - rect.left) / rect.width,
-        y: 1 - (event.clientY - rect.top) / rect.height,
+        x: event.clientX / w,
+        y: 1 - event.clientY / h,
       };
     };
 
+    let lastSplatTime = 0;
     const onMove = (event: PointerEvent) => {
       if (isDisposed) return;
+      const now = performance.now();
+      if (now - lastSplatTime < 14) return;
+      lastSplatTime = now;
+
       const p = local(event);
       if (hand.on) {
         const dx = p.x - hand.x;
@@ -1027,9 +1024,9 @@ export default function InkBackground({
             STIR_RADIUS
           );
           if (p.y >= 0.38) {
-            touched = performance.now();
+            touched = now;
           }
-          hand.moved = performance.now();
+          hand.moved = now;
         }
       }
       hand.x = p.x;
@@ -1089,7 +1086,6 @@ export default function InkBackground({
       resizeObserver.disconnect();
       intersection.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
-      window.clearInterval(colorTimer);
       themeObserver.disconnect();
       root.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerleave", onLeave);
@@ -1113,7 +1109,7 @@ export default function InkBackground({
       <span className="sr-only text-[#0c0d12] dark:text-white" ref={inkRef} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <canvas
-          className="h-full w-full opacity-0 transition-opacity duration-500 ease-out"
+          className="h-full w-full opacity-100 transition-opacity duration-300 ease-out"
           ref={canvasRef}
         />
       </div>

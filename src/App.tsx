@@ -5,26 +5,26 @@ import { PullCordLamp } from './components/ui/pull-cord-lamp';
 import { sounds } from './lib/sounds';
 
 const REACTION_FRAMES = [
-  'react_happy.png',
-  'react_wink.png',
-  'react_shades.png',
-  'react_laugh.png',
-  'react_thinking.png',
-  'react_smirk.png',
-  'react_surprised.png',
+  'react_happy.webp',
+  'react_wink.webp',
+  'react_shades.webp',
+  'react_laugh.webp',
+  'react_thinking.webp',
+  'react_smirk.webp',
+  'react_surprised.webp',
 ];
 
 const ALL_FRAMES = [
-  'dir_top_left.png', 'dir_top_center.png', 'dir_top_right.png',
-  'dir_mid_left.png', 'dir_center.png', 'dir_mid_right.png',
-  'dir_bottom_left.png', 'dir_bottom_center.png', 'dir_bottom_right.png',
-  'react_blink.png', 'react_happy.png', 'react_wink.png',
-  'react_surprised.png', 'react_laugh.png', 'react_smirk.png',
-  'react_shades.png', 'react_thinking.png'
+  'dir_top_left.webp', 'dir_top_center.webp', 'dir_top_right.webp',
+  'dir_mid_left.webp', 'dir_center.webp', 'dir_mid_right.webp',
+  'dir_bottom_left.webp', 'dir_bottom_center.webp', 'dir_bottom_right.webp',
+  'react_blink.webp', 'react_happy.webp', 'react_wink.webp',
+  'react_surprised.webp', 'react_laugh.webp', 'react_smirk.webp',
+  'react_shades.webp', 'react_thinking.webp'
 ];
 
 export default function App() {
-  const [currentFrame, setCurrentFrame] = useState('/mascot/react_happy.png');
+  const [currentFrame, setCurrentFrame] = useState('/mascot/react_happy.webp');
   const [isIntro, setIsIntro] = useState(true);
   const [isReacting, setIsReacting] = useState(false);
   const [isPoked, setIsPoked] = useState(false);
@@ -41,8 +41,13 @@ export default function App() {
   const isIntroRef = useRef(true);
   const introTimeoutsRef = useRef<number[]>([]);
   const lampTimeoutsRef = useRef<number[]>([]);
-  const lastDirectionRef = useRef('/mascot/dir_center.png');
+  const lastDirectionRef = useRef('/mascot/dir_center.webp');
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const motionRef = useRef<HTMLDivElement | null>(null);
+
+  const switchFrame = useCallback((nextFrame: string) => {
+    setCurrentFrame(prev => (prev === nextFrame ? prev : nextFrame));
+  }, []);
 
   // Synchronize dark/light theme class on document.documentElement
   useEffect(() => {
@@ -85,24 +90,24 @@ export default function App() {
 
       if (next === 'light') {
         // Turning light ON: Look up at lamp, then give a welcoming cheerful wink
-        setCurrentFrame('/mascot/dir_top_right.png');
+        switchFrame('/mascot/dir_top_right.webp');
         const t1 = window.setTimeout(() => {
-          setCurrentFrame('/mascot/react_wink.png');
+          switchFrame('/mascot/react_wink.webp');
           const t2 = window.setTimeout(() => {
             setIsReacting(false);
-            setCurrentFrame(lastDirectionRef.current);
+            switchFrame(lastDirectionRef.current);
           }, 950);
           lampTimeoutsRef.current.push(t2);
         }, 160);
         lampTimeoutsRef.current.push(t1);
       } else {
         // Turning light OFF: Look up at lamp, then do a cozy peaceful blink
-        setCurrentFrame('/mascot/dir_top_right.png');
+        switchFrame('/mascot/dir_top_right.webp');
         const t1 = window.setTimeout(() => {
-          setCurrentFrame('/mascot/react_blink.png');
+          switchFrame('/mascot/react_blink.webp');
           const t2 = window.setTimeout(() => {
             setIsReacting(false);
-            setCurrentFrame(lastDirectionRef.current);
+            switchFrame(lastDirectionRef.current);
           }, 700);
           lampTimeoutsRef.current.push(t2);
         }, 160);
@@ -113,26 +118,26 @@ export default function App() {
     });
   }, []);
 
-  // Entrance animation on mount / page reload - Smooth, luxurious cinematic pacing (~2.4s total)
+  // Entrance animation on mount / page reload - Snappy, choreographed 1.55s sequence
   useEffect(() => {
     isIntroRef.current = true;
     setIsIntro(true);
 
-    // 1. Starts with a warm cheerful smile as he slides up from below the floor
-    setCurrentFrame('/mascot/react_happy.png');
+    // 1. Starts with a warm cheerful smile as he glides smoothly into place
+    switchFrame('/mascot/react_happy.webp');
 
-    // 2. As he cushions smoothly into position (~1.8s), gives a welcoming wink
+    // 2. Right as the ink signature finishes writing (~950ms), gives a welcoming wink
     const t1 = setTimeout(() => {
-      setCurrentFrame('/mascot/react_wink.png');
-    }, 1800);
+      switchFrame('/mascot/react_wink.webp');
+    }, 950);
 
-    // 3. Settles into centered gaze and hands off to interactive tracking (~2.7s)
+    // 3. Settles into centered gaze and hands off cleanly to 60fps tracking (~1.55s)
     const t2 = setTimeout(() => {
-      setCurrentFrame('/mascot/dir_center.png');
-      lastDirectionRef.current = '/mascot/dir_center.png';
+      switchFrame('/mascot/dir_center.webp');
+      lastDirectionRef.current = '/mascot/dir_center.webp';
       isIntroRef.current = false;
       setIsIntro(false);
-    }, 2700);
+    }, 1550);
 
     introTimeoutsRef.current = [t1, t2];
 
@@ -140,30 +145,50 @@ export default function App() {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, []);
+  }, [switchFrame]);
 
-  // Preload all 18 frames into memory for seamless, zero-flicker gaze tracking
+  // Preload & pre-decode remaining frames during idle time so swaps never flicker or blank
+  const preloadedImgsRef = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
-    ALL_FRAMES.forEach(f => {
-      const img = new Image();
-      img.src = `/mascot/${f}`;
-    });
+    let cancelled = false;
+    const preloadRemaining = () => {
+      if (cancelled) return;
+      preloadedImgsRef.current = ALL_FRAMES.filter(f => f !== 'react_happy.webp').map(f => {
+        const img = new Image();
+        img.src = `/mascot/${f}`;
+        img.decode?.().catch(() => {});
+        return img;
+      });
+    };
+
+    const timer = window.setTimeout(() => {
+      if ('requestIdleCallback' in window) {
+        (window as Window & { requestIdleCallback: (cb: () => void) => number }).requestIdleCallback(preloadRemaining);
+      } else {
+        preloadRemaining();
+      }
+    }, 700);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   // Natural Blinking Loop
   useEffect(() => {
     const blinkInterval = setInterval(() => {
       if (isReacting || isIntroRef.current) return;
-      setCurrentFrame('/mascot/react_blink.png');
+      switchFrame('/mascot/react_blink.webp');
       setTimeout(() => {
         if (!isReacting && !isIntroRef.current) {
-          setCurrentFrame(lastDirectionRef.current);
+          switchFrame(lastDirectionRef.current);
         }
       }, 160);
     }, 4000 + Math.random() * 2000);
 
     return () => clearInterval(blinkInterval);
-  }, [isReacting]);
+  }, [isReacting, switchFrame]);
 
   const handleToggleSound = useCallback(() => {
     setSoundEnabled(prev => {
@@ -177,12 +202,38 @@ export default function App() {
     });
   }, []);
 
-  const hitCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hitMaskRef = useRef<{ size: number; data: Uint8ClampedArray } | null>(null);
 
-  // Pixel-perfect alpha check so clicks on empty/transparent space around the mascot never trigger reactions
+  // Build a lightweight 90x90 alpha mask once so pointermove hit-testing has zero GPU readbacks
+  const buildHitMask = useCallback((img: HTMLImageElement) => {
+    if (hitMaskRef.current || !img.naturalWidth || !img.naturalHeight) return;
+    const size = 90;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    try {
+      ctx.drawImage(img, 0, 0, size, size);
+      const imgData = ctx.getImageData(0, 0, size, size).data;
+      const alpha = new Uint8ClampedArray(size * size);
+      for (let i = 0; i < size * size; i++) {
+        alpha[i] = imgData[i * 4 + 3];
+      }
+      hitMaskRef.current = { size, data: alpha };
+    } catch {
+      // Ignore tainted canvas errors if any
+    }
+  }, []);
+
+  // O(1) pixel-alpha check using cached mask so hovering never stalls the main thread
   const checkMascotHit = useCallback((clientX: number, clientY: number) => {
     const img = imgRef.current;
     if (!img || !img.naturalWidth || !img.naturalHeight) return true;
+
+    if (!hitMaskRef.current) {
+      buildHitMask(img);
+    }
 
     const rect = img.getBoundingClientRect();
     const clickX = clientX - rect.left;
@@ -215,28 +266,13 @@ export default function App() {
       return false;
     }
 
-    const pixelX = Math.floor((relX / renderW) * img.naturalWidth);
-    const pixelY = Math.floor((relY / renderH) * img.naturalHeight);
+    const mask = hitMaskRef.current;
+    if (!mask) return true;
 
-    if (!hitCanvasRef.current) {
-      const c = document.createElement('canvas');
-      c.width = 1;
-      c.height = 1;
-      hitCanvasRef.current = c;
-    }
-
-    const ctx = hitCanvasRef.current.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return true;
-
-    try {
-      ctx.clearRect(0, 0, 1, 1);
-      ctx.drawImage(img, pixelX, pixelY, 1, 1, 0, 0, 1, 1);
-      const alpha = ctx.getImageData(0, 0, 1, 1).data[3];
-      return alpha > 30;
-    } catch {
-      return true;
-    }
-  }, []);
+    const mx = Math.min(mask.size - 1, Math.max(0, Math.floor((relX / renderW) * mask.size)));
+    const my = Math.min(mask.size - 1, Math.max(0, Math.floor((relY / renderH) * mask.size)));
+    return mask.data[my * mask.size + mx] > 30;
+  }, [buildHitMask]);
 
   // Poke Reaction Handler (Click on mascot directly)
   const handlePoke = useCallback(() => {
@@ -258,14 +294,14 @@ export default function App() {
 
     // Pick random reaction frame
     const randomFrame = REACTION_FRAMES[Math.floor(Math.random() * REACTION_FRAMES.length)];
-    setCurrentFrame(`/mascot/${randomFrame}`);
+    switchFrame(`/mascot/${randomFrame}`);
 
     setTimeout(() => {
       setIsPoked(false);
       setIsReacting(false);
-      setCurrentFrame(lastDirectionRef.current);
+      switchFrame(lastDirectionRef.current);
     }, 900);
-  }, [soundEnabled]);
+  }, [soundEnabled, switchFrame]);
 
   // Luxury mechanical switch click for tabs & buttons
   const handlePlayClick = useCallback(() => {
@@ -281,45 +317,99 @@ export default function App() {
     }
   }, [soundEnabled]);
 
-  // Real-Time 9-Direction Pointer (Mouse & Touch) Tracking
+  // Real-Time 9-Direction Pointer Tracking + Smooth GPU Spring Follow
   useEffect(() => {
+    let targetX = 0;
+    let targetY = 0;
+    let targetRot = 0;
+    let curX = 0;
+    let curY = 0;
+    let curRot = 0;
+    let rafId = 0;
+
+    const tick = () => {
+      rafId = 0;
+      const ease = 0.14;
+      curX += (targetX - curX) * ease;
+      curY += (targetY - curY) * ease;
+      curRot += (targetRot - curRot) * ease;
+
+      if (motionRef.current) {
+        motionRef.current.style.transform = `translate3d(${curX.toFixed(2)}px, ${curY.toFixed(2)}px, 0) rotate(${curRot.toFixed(2)}deg)`;
+      }
+
+      if (
+        Math.abs(targetX - curX) > 0.03 ||
+        Math.abs(targetY - curY) > 0.03 ||
+        Math.abs(targetRot - curRot) > 0.01
+      ) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const scheduleTick = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
     const handlePointerMove = (e: PointerEvent) => {
-      if (isReacting || isIntroRef.current) return;
+      if (isIntroRef.current) return;
 
       const normX = e.clientX / window.innerWidth;
       const normY = e.clientY / window.innerHeight;
+
+      // Smooth continuous spring lean toward cursor (grounded at bottom)
+      targetX = (normX - 0.5) * 16;
+      targetY = Math.max(-3, (normY - 0.5) * 6);
+      targetRot = (normX - 0.5) * 2.6;
+      scheduleTick();
+
+      if (isReacting) return;
 
       const isPortrait = window.innerHeight > window.innerWidth;
       const topThreshold = isPortrait ? 0.44 : 0.38;
       const bottomThreshold = isPortrait ? 0.68 : 0.62;
 
-      let frameName = 'dir_center.png';
+      let frameName = 'dir_center.webp';
 
       // 9 Direction calculation matching user's gaze / touch
       if (normY < topThreshold) {
-        if (normX < 0.38) frameName = 'dir_top_left.png';
-        else if (normX > 0.62) frameName = 'dir_top_right.png';
-        else frameName = 'dir_top_center.png';
+        if (normX < 0.38) frameName = 'dir_top_left.webp';
+        else if (normX > 0.62) frameName = 'dir_top_right.webp';
+        else frameName = 'dir_top_center.webp';
       } else if (normY > bottomThreshold) {
-        if (normX < 0.38) frameName = 'dir_bottom_left.png';
-        else if (normX > 0.62) frameName = 'dir_bottom_right.png';
-        else frameName = 'dir_bottom_center.png';
+        if (normX < 0.38) frameName = 'dir_bottom_left.webp';
+        else if (normX > 0.62) frameName = 'dir_bottom_right.webp';
+        else frameName = 'dir_bottom_center.webp';
       } else {
-        if (normX < 0.38) frameName = 'dir_mid_left.png';
-        else if (normX > 0.62) frameName = 'dir_mid_right.png';
-        else frameName = 'dir_center.png';
+        if (normX < 0.38) frameName = 'dir_mid_left.webp';
+        else if (normX > 0.62) frameName = 'dir_mid_right.webp';
+        else frameName = 'dir_center.webp';
       }
 
       const fullPath = `/mascot/${frameName}`;
       if (lastDirectionRef.current !== fullPath) {
         lastDirectionRef.current = fullPath;
-        setCurrentFrame(fullPath);
+        switchFrame(fullPath);
       }
     };
 
-    window.addEventListener('pointermove', handlePointerMove);
-    return () => window.removeEventListener('pointermove', handlePointerMove);
-  }, [isReacting]);
+    const handlePointerLeave = () => {
+      targetX = 0;
+      targetY = 0;
+      targetRot = 0;
+      scheduleTick();
+    };
+
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    document.documentElement.addEventListener('pointerleave', handlePointerLeave);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      document.documentElement.removeEventListener('pointerleave', handlePointerLeave);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
+  }, [isReacting, switchFrame]);
 
   return (
     <main className="fixed inset-0 h-[100dvh] w-[100dvw] overflow-hidden bg-[#f8f9fb] dark:bg-[#07080c] flex flex-col justify-end items-center select-none touch-none font-sans cursor-default transition-colors duration-500">
@@ -372,8 +462,12 @@ export default function App() {
       {/* Mascot Layer Anchored Down at the Bottom - Pointer events pass through to canvas */}
       <div className="relative z-20 w-full flex flex-col items-center justify-end pb-0 pointer-events-none">
 
-        {/* Mascot Figure with 9 Gaze Angles & Expressions */}
-        <div className="relative flex flex-col items-center select-none pointer-events-none">
+        {/* Mascot Figure with 9 Gaze Angles, Smooth Spring Lean & Expressions */}
+        <div
+          ref={motionRef}
+          style={{ transformOrigin: 'bottom center', willChange: 'transform' }}
+          className="relative flex flex-col items-center select-none pointer-events-none"
+        >
 
           {/* Interactive Mascot Display Anchored Down Responsively */}
           <div 
@@ -411,7 +505,11 @@ export default function App() {
               ref={imgRef}
               src={currentFrame} 
               alt="Sohail Interactive Mascot" 
-              className="w-full h-full object-contain object-bottom pointer-events-none select-none"
+              width={900}
+              height={900}
+              fetchPriority="high"
+              decoding="sync"
+              className="relative w-full h-full object-contain object-bottom pointer-events-none select-none"
               draggable={false}
             />
           </div>
