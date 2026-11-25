@@ -35,10 +35,19 @@ export default function App() {
     }
     return 'dark';
   });
+  const [showLampHint, setShowLampHint] = useState(false);
+  const [showMascotHint, setShowMascotHint] = useState(false);
+  const [mascotHintClosing, setMascotHintClosing] = useState(false);
 
   const isIntroRef = useRef(true);
   const introTimeoutsRef = useRef<number[]>([]);
   const lampTimeoutsRef = useRef<number[]>([]);
+  const lampHintTimerRef = useRef<number | null>(null);
+  const lampInteractedRef = useRef(false);
+  const mascotHintShowTimerRef = useRef<number | null>(null);
+  const mascotHintFadeTimerRef = useRef<number | null>(null);
+  const mascotHintHideTimerRef = useRef<number | null>(null);
+  const mascotInteractedRef = useRef(false);
   const lastDirectionRef = useRef('/mascot/dir_center.webp');
   const imgRef = useRef<HTMLImageElement | null>(null);
   const motionRef = useRef<HTMLDivElement | null>(null);
@@ -59,15 +68,82 @@ export default function App() {
     localStorage.setItem('theme', theme);
   }, [theme]);
 
-  // Clean up lamp reaction timeouts on unmount
+  // Show subtle lamp hint after 4.5s on initial load/reload if user hasn't interacted with the lamp yet
   useEffect(() => {
+    lampInteractedRef.current = false;
+    setShowLampHint(false);
+
+    lampHintTimerRef.current = window.setTimeout(() => {
+      if (!lampInteractedRef.current) {
+        setShowLampHint(true);
+      }
+    }, 4500);
+
     return () => {
       lampTimeoutsRef.current.forEach(clearTimeout);
+      if (lampHintTimerRef.current !== null) {
+        clearTimeout(lampHintTimerRef.current);
+      }
+    };
+  }, []);
+
+  const dismissLampHint = useCallback(() => {
+    lampInteractedRef.current = true;
+    setShowLampHint(false);
+    if (lampHintTimerRef.current !== null) {
+      clearTimeout(lampHintTimerRef.current);
+      lampHintTimerRef.current = null;
+    }
+  }, []);
+
+  const dismissMascotHint = useCallback(() => {
+    mascotInteractedRef.current = true;
+    setShowMascotHint(false);
+    setMascotHintClosing(false);
+    if (mascotHintShowTimerRef.current !== null) {
+      clearTimeout(mascotHintShowTimerRef.current);
+      mascotHintShowTimerRef.current = null;
+    }
+    if (mascotHintFadeTimerRef.current !== null) {
+      clearTimeout(mascotHintFadeTimerRef.current);
+      mascotHintFadeTimerRef.current = null;
+    }
+    if (mascotHintHideTimerRef.current !== null) {
+      clearTimeout(mascotHintHideTimerRef.current);
+      mascotHintHideTimerRef.current = null;
+    }
+  }, []);
+
+  // Show mascot tap hint at 2s on initial load/reload, stay visible for ~3.5s, then fade away
+  useEffect(() => {
+    mascotInteractedRef.current = false;
+    setShowMascotHint(false);
+    setMascotHintClosing(false);
+
+    mascotHintShowTimerRef.current = window.setTimeout(() => {
+      if (mascotInteractedRef.current) return;
+      setShowMascotHint(true);
+
+      mascotHintFadeTimerRef.current = window.setTimeout(() => {
+        setMascotHintClosing(true);
+      }, 3500);
+
+      mascotHintHideTimerRef.current = window.setTimeout(() => {
+        setShowMascotHint(false);
+        setMascotHintClosing(false);
+      }, 3950);
+    }, 2500);
+
+    return () => {
+      if (mascotHintShowTimerRef.current !== null) clearTimeout(mascotHintShowTimerRef.current);
+      if (mascotHintFadeTimerRef.current !== null) clearTimeout(mascotHintFadeTimerRef.current);
+      if (mascotHintHideTimerRef.current !== null) clearTimeout(mascotHintHideTimerRef.current);
     };
   }, []);
 
   const handleToggleTheme = useCallback((forcedTheme?: 'dark' | 'light') => {
     sounds.unlock();
+    dismissLampHint();
 
     // Cancel any intro if it's currently running so mascot responds immediately
     if (isIntroRef.current) {
@@ -263,6 +339,7 @@ export default function App() {
   // Poke Reaction Handler (Click on mascot directly)
   const handlePoke = useCallback(() => {
     sounds.unlock();
+    dismissMascotHint();
 
     // Cancel intro immediately so the mascot responds instantly on the very first touch
     if (isIntroRef.current) {
@@ -287,7 +364,7 @@ export default function App() {
       setIsReacting(false);
       switchFrame(lastDirectionRef.current);
     }, 900);
-  }, [soundEnabled, switchFrame]);
+  }, [soundEnabled, switchFrame, dismissMascotHint]);
 
   // Real-Time 9-Direction Pointer Tracking + Smooth GPU Spring Follow
   useEffect(() => {
@@ -387,7 +464,10 @@ export default function App() {
     <main className="fixed inset-0 h-[100dvh] w-[100dvw] overflow-hidden bg-[#f8f9fb] dark:bg-[#07080c] flex flex-col justify-end items-center select-none touch-none font-sans cursor-default transition-colors duration-500">
 
       {/* 21st.dev / TactileUI Pull-Cord Pendant Lamp Theme Toggle */}
-      <div className="fixed top-0 right-1 sm:right-2 md:right-2.5 lg:right-6 xl:right-10 z-40 pointer-events-auto select-none drop-shadow-md overflow-visible">
+      <div
+        onPointerDownCapture={dismissLampHint}
+        className="fixed top-0 right-1 sm:right-2 md:right-2.5 lg:right-6 xl:right-10 z-40 pointer-events-auto select-none drop-shadow-md overflow-visible"
+      >
         <div className="w-[50px] h-[130px] sm:w-[82px] sm:h-[155px] lg:w-[92px] lg:h-[165px] overflow-visible">
           <PullCordLamp
             size="fill"
@@ -403,6 +483,57 @@ export default function App() {
           />
         </div>
       </div>
+
+      {/* Interactive Lamp Hint (shown once per load after 4.5s idle, dismissed permanently on first lamp interaction) */}
+      {showLampHint && (
+        <div
+          aria-hidden="true"
+          className="fixed top-[54px] sm:top-[64px] lg:top-[72px] right-[52px] sm:right-[86px] lg:right-[112px] xl:right-[132px] z-30 pointer-events-none select-none flex flex-col items-end animate-lamp-hint text-zinc-900/90 dark:text-white/95"
+        >
+          <p
+            className="text-[22px] sm:text-[28px] lg:text-[32px] leading-[0.88] text-center -rotate-6 tracking-[-0.01em] drop-shadow-[0_2px_10px_rgba(255,255,255,0.16)]"
+            style={{ fontFamily: "'Allura', cursive" }}
+          >
+            {theme === 'dark' ? (
+              <>
+                Turn
+                <br />
+                on the
+                <br />
+                light
+              </>
+            ) : (
+              <>
+                Turn
+                <br />
+                off the
+                <br />
+                light
+              </>
+            )}
+          </p>
+          {/* Hand-drawn curved arrow pointing toward the pull-cord knob */}
+          <svg
+            viewBox="0 0 80 28"
+            fill="none"
+            className="w-[50px] sm:w-[64px] lg:w-[74px] h-auto -mt-1 -mr-1.5 sm:-mr-2.5 animate-arrow-nudge"
+          >
+            <path
+              d="M6 12C22 23 48 23 70 11"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M61 7.5L72.5 10.5L65 19.5"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+      )}
 
       {/* KokonutUI Fluid Ink Background - Directly Behind the Mascot */}
       <div className="absolute inset-0 z-0">
@@ -430,6 +561,42 @@ export default function App() {
           style={{ transformOrigin: 'bottom center', willChange: 'transform' }}
           className="relative flex flex-col items-center select-none pointer-events-none"
         >
+
+          {/* Temporary Tap-Mascot Reaction Hint (appears at 2s, auto-hides after ~3.5s) */}
+          {showMascotHint && (
+            <div
+              aria-hidden="true"
+              className={`absolute -top-9 sm:-top-11 md:-top-12 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none flex flex-col items-center transition-opacity duration-450 ${
+                mascotHintClosing ? 'opacity-0' : 'opacity-100 animate-lamp-hint'
+              } text-zinc-900/90 dark:text-white/95`}
+            >
+              <p
+                className="text-[22px] sm:text-[26px] md:text-[28px] leading-[0.9] whitespace-nowrap -rotate-2 drop-shadow-[0_2px_10px_rgba(255,255,255,0.16)]"
+                style={{ fontFamily: "'Allura', cursive" }}
+              >
+                Tap for a reaction
+              </p>
+              <svg
+                viewBox="0 0 36 30"
+                fill="none"
+                className="w-[22px] sm:w-[26px] h-auto mt-0.5 animate-arrow-bob"
+              >
+                <path
+                  d="M16 3C11 11 12 19 18 25"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M12.5 22L18.5 26L21.5 19.5"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+          )}
 
           {/* Interactive Mascot Display Anchored Down Responsively */}
           <div 

@@ -141,6 +141,47 @@
   transform-origin: top center;
 }
 
+@keyframes lamp-hint-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes arrow-nudge {
+  0%, 100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes arrow-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+.animate-lamp-hint {
+  animation: lamp-hint-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-arrow-nudge {
+  animation: arrow-nudge 1.8s ease-in-out infinite;
+}
+
+.animate-arrow-bob {
+  animation: arrow-bob 1.6s ease-in-out infinite;
+}
+
 .glass-surface {
   background: rgba(18, 21, 31, 0.7);
   backdrop-filter: blur(20px);
