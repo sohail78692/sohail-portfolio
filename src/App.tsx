@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import InkBackground from './components/InkBackground';
-import Navbar from './components/Navbar';
 import { PullCordLamp } from './components/ui/pull-cord-lamp';
 import { sounds } from './lib/sounds';
 
@@ -28,7 +27,7 @@ export default function App() {
   const [isIntro, setIsIntro] = useState(true);
   const [isReacting, setIsReacting] = useState(false);
   const [isPoked, setIsPoked] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundEnabled = true;
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('theme');
@@ -36,7 +35,6 @@ export default function App() {
     }
     return 'dark';
   });
-  const [activeTab, setActiveTab] = useState('work');
 
   const isIntroRef = useRef(true);
   const introTimeoutsRef = useRef<number[]>([]);
@@ -190,18 +188,6 @@ export default function App() {
     return () => clearInterval(blinkInterval);
   }, [isReacting, switchFrame]);
 
-  const handleToggleSound = useCallback(() => {
-    setSoundEnabled(prev => {
-      const next = !prev;
-      if (next) {
-        sounds.playChimeUp();
-      } else {
-        sounds.playMuteThud();
-      }
-      return next;
-    });
-  }, []);
-
   const hitMaskRef = useRef<{ size: number; data: Uint8ClampedArray } | null>(null);
 
   // Build a lightweight 90x90 alpha mask once so pointermove hit-testing has zero GPU readbacks
@@ -303,20 +289,6 @@ export default function App() {
     }, 900);
   }, [soundEnabled, switchFrame]);
 
-  // Luxury mechanical switch click for tabs & buttons
-  const handlePlayClick = useCallback(() => {
-    if (soundEnabled) {
-      sounds.playTactileClick();
-    }
-  }, [soundEnabled]);
-
-  const handleNavigate = useCallback((section: string) => {
-    setActiveTab(section);
-    if (soundEnabled) {
-      sounds.playTactileClick();
-    }
-  }, [soundEnabled]);
-
   // Real-Time 9-Direction Pointer Tracking + Smooth GPU Spring Follow
   useEffect(() => {
     let targetX = 0;
@@ -413,16 +385,6 @@ export default function App() {
 
   return (
     <main className="fixed inset-0 h-[100dvh] w-[100dvw] overflow-hidden bg-[#f8f9fb] dark:bg-[#07080c] flex flex-col justify-end items-center select-none touch-none font-sans cursor-default transition-colors duration-500">
-      
-      {/* Floating Dynamic Island Top Navbar */}
-      <Navbar
-        activeTab={activeTab}
-        theme={theme}
-        soundEnabled={soundEnabled}
-        onToggleSound={handleToggleSound}
-        onNavigate={handleNavigate}
-        onPlayClick={handlePlayClick}
-      />
 
       {/* 21st.dev / TactileUI Pull-Cord Pendant Lamp Theme Toggle */}
       <div className="fixed top-0 right-1 sm:right-2 md:right-2.5 lg:right-6 xl:right-10 z-40 pointer-events-auto select-none drop-shadow-md overflow-visible">
@@ -446,12 +408,12 @@ export default function App() {
       <div className="absolute inset-0 z-0">
         <InkBackground
           text="Sohail Akhtar"
-          fontFamily="'Caveat', cursive"
-          fontWeight={700}
-          centerRatio={0.44}
-          sizeScale={1.20}
-          wordGap={210}
-          offsetX={-28}
+          fontFamily="'Allura', cursive"
+          fontWeight={400}
+          centerRatio={0.46}
+          sizeScale={1.34}
+          wordGap={275}
+          offsetX={0}
           className="h-full w-full bg-[#f8f9fb] dark:bg-[#07080c] transition-colors duration-500"
         />
       </div>
@@ -459,8 +421,8 @@ export default function App() {
       {/* Soft Ambient Mascot Stage Glow */}
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[min(720px,100vw)] h-[min(350px,50vh)] bg-gradient-to-t from-blue-400/10 via-indigo-300/5 to-transparent dark:from-indigo-500/15 dark:via-blue-500/10 dark:to-transparent rounded-full blur-[90px] sm:blur-[140px] pointer-events-none z-10 transition-colors duration-500 animate-fade-in" />
 
-      {/* Mascot Layer Anchored Down at the Bottom - Pointer events pass through to canvas */}
-      <div className="relative z-20 w-full flex flex-col items-center justify-end pb-0 pointer-events-none">
+      {/* Mascot Layer Anchored Down at the Bottom (12px bleed prevents gaps during tilt/bounce) */}
+      <div className="relative z-20 w-full flex flex-col items-center justify-end -mb-3 pointer-events-none">
 
         {/* Mascot Figure with 9 Gaze Angles, Smooth Spring Lean & Expressions */}
         <div

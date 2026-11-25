@@ -44,7 +44,7 @@ export interface InkBackgroundProps {
 // the ink is drawn on a finer one.
 const isMobileViewport = typeof window !== "undefined" && window.innerWidth < 768;
 const SIM = isMobileViewport ? 64 : 96;
-const DYE = isMobileViewport ? 256 : 384;
+const DYE = isMobileViewport ? 384 : 512;
 const PRESSURE_ITERATIONS = isMobileViewport ? 6 : 10;
 // How fast stirred ink fades away, and how fast velocity calms down.
 const DYE_FADE = 0.35;
@@ -635,34 +635,54 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
   };
 }
 
-/** Where the headline sits: centre line as a share of the height, and size. */
-function headline(width: number, height: number, centerRatio = 0.44, sizeScale = 1.0) {
-  const isMobilePortrait = width < 640 && height >= width;
-  const isLandscapeShort = height < 500 && width >= height;
-  const isTabletPortrait = width >= 640 && width < 1024 && height > width;
+/** Where the headline sits and responsive base sizing across mobile, tablet, landscape, and desktop. */
+function headline(width: number, height: number, centerRatio = 0.46, sizeScale = 1.0) {
+  const isPortrait = height >= width;
+  const isSmallPortrait = isPortrait && width < 960;
+  const isLandscapeShort = !isPortrait && height < 500;
 
   let effectiveCenterRatio = centerRatio;
   let baseSize: number;
 
-  if (isMobilePortrait) {
-    // On mobile portrait, position signature gracefully in the upper third above the mascot
-    effectiveCenterRatio = Math.min(centerRatio, 0.28);
-    baseSize = Math.max(44, Math.min(width * 0.16, height * 0.09, 72));
+  if (isSmallPortrait && width < 640) {
+    // Mobile portrait: center cleanly in the open upper sky above the mascot
+    effectiveCenterRatio = 0.27;
+    baseSize = Math.max(46, Math.min(width * 0.17, height * 0.10, 74));
+  } else if (isSmallPortrait) {
+    // Tablet portrait (e.g. 768x1024): center generously above the 420-460px mascot
+    effectiveCenterRatio = 0.28;
+    baseSize = Math.max(64, Math.min(width * 0.14, height * 0.12, 118));
   } else if (isLandscapeShort) {
-    // On short landscape screens (e.g. mobile rotated), mascot is scaled down and signature frames it
-    effectiveCenterRatio = 0.36;
-    baseSize = Math.max(36, Math.min(height * 0.20, width * 0.08, 76));
-  } else if (isTabletPortrait) {
-    effectiveCenterRatio = 0.38;
-    baseSize = Math.max(52, Math.min(width * 0.13, height * 0.14, 130));
+    // Mobile / short landscape (e.g. 844x390): frame left & right around shorter mascot
+    effectiveCenterRatio = 0.44;
+    baseSize = Math.max(38, Math.min(height * 0.22, width * 0.085, 78));
   } else {
-    // Desktop / widescreen
+    // Laptop, desktop & widescreen
     effectiveCenterRatio = centerRatio;
-    baseSize = Math.max(54, Math.min(width * 0.14, height * 0.22, 175));
+    baseSize = Math.max(58, Math.min(width * 0.12, height * 0.21, 168));
   }
 
   const size = Math.round(baseSize * sizeScale);
   return { size, center: height * effectiveCenterRatio };
+}
+
+/** Draws a tapered, upward-arching calligraphic swoosh underline beneath text. */
+function drawCurvedSwoosh(
+  ctx: CanvasRenderingContext2D,
+  startX: number,
+  endX: number,
+  baseY: number,
+  archHeight: number,
+  thickness: number
+) {
+  const midX = (startX + endX) / 2;
+  const ctrlY = baseY - archHeight;
+  ctx.beginPath();
+  ctx.moveTo(startX, baseY);
+  ctx.quadraticCurveTo(midX, ctrlY - thickness * 0.55, endX, baseY - archHeight * 0.10);
+  ctx.quadraticCurveTo(midX, ctrlY + thickness * 0.45, startX, baseY);
+  ctx.closePath();
+  ctx.fill();
 }
 
 /** Writes the headline into a canvas as soft white letters on black without squishing. */
@@ -672,8 +692,8 @@ function drawMask(
   width: number,
   height: number,
   font: string,
-  weight: string | number = 700,
-  centerRatio = 0.44,
+  weight: string | number = 400,
+  centerRatio = 0.46,
   sizeScale = 1.0,
   wordGap = 0,
   offsetX = 0
@@ -692,70 +712,132 @@ function drawMask(
 
   if (!text.trim()) return;
 
-  const isMobilePortrait = width < 640 && height >= width;
+  const isPortrait = height >= width;
+  const isSmallPortrait = isPortrait && width < 960;
   const parts = text.trim().split(/\s+/);
-  const shouldSplitWords = !isMobilePortrait && parts.length === 2 && wordGap > 0;
+  const shouldSplitWords = !isSmallPortrait && parts.length === 2 && wordGap > 0;
 
   let finalSize = size;
-  ctx.font = `${weight} ${finalSize}px ${font}`;
+  const applyFont = (sz: number) => {
+    ctx.font = `${weight} ${sz}px ${font}`;
+    if ("letterSpacing" in ctx) {
+      (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${-Math.max(1, Math.round(sz * 0.016))}px`;
+    }
+  };
+  applyFont(finalSize);
+
+  const measureVisualWidth = (str: string) => {
+    const m = ctx.measureText(str);
+    const boxW = (m.actualBoundingBoxLeft ?? 0) + (m.actualBoundingBoxRight ?? 0);
+    return Math.max(m.width, boxW);
+  };
 
   if (shouldSplitWords) {
-    const isTablet = width < 1024;
-    const effectiveGap = isTablet
-      ? Math.min(wordGap * (width / 1200), width * 0.24)
-      : Math.min(wordGap, width * 0.32);
+    // Compute mascot-aware center gap matching App.tsx mascot sizing so text + swooshes clear the mascot hair cleanly
+    const isLandscapeShort = height < 500;
+    const approxMascotHeight = isLandscapeShort
+      ? Math.min(480, height * 0.68)
+      : Math.min(width >= 1024 ? 480 : 460, height * 0.48);
+    const dynamicGap = Math.max(185, Math.min(wordGap, Math.round(approxMascotHeight * 0.65)));
+
     const effectiveOffsetX = Math.round(offsetX * Math.min(1, width / 1200));
     const centerX = width / 2 + effectiveOffsetX;
 
     const [leftWord, rightWord] = parts;
-    const leftWidth = ctx.measureText(leftWord).width;
-    const rightWidth = ctx.measureText(rightWord).width;
-    const totalNeeded = leftWidth + rightWidth + effectiveGap;
-    const maxAvailable = width * 0.94;
-    if (totalNeeded > maxAvailable) {
-      finalSize = Math.max(34, Math.floor(finalSize * (maxAvailable / totalNeeded)));
-      ctx.font = `${weight} ${finalSize}px ${font}`;
+    let leftVisual = measureVisualWidth(leftWord);
+    let rightVisual = measureVisualWidth(rightWord);
+
+    const minOuterMargin = Math.max(28, width * 0.05);
+    const maxSideSpan = Math.min(
+      centerX - dynamicGap / 2 - minOuterMargin,
+      width - minOuterMargin - (centerX + dynamicGap / 2)
+    );
+    const widestWord = Math.max(leftVisual, rightVisual);
+    if (widestWord > maxSideSpan && maxSideSpan > 0) {
+      finalSize = Math.max(34, Math.floor(finalSize * (maxSideSpan / widestWord)));
+      applyFont(finalSize);
+      leftVisual = measureVisualWidth(leftWord);
+      rightVisual = measureVisualWidth(rightWord);
     }
 
+    const leftMetrics = ctx.measureText(leftWord);
+    const rightMetrics = ctx.measureText(rightWord);
+    const leftAdvance = leftMetrics.width;
+    const rightAdvance = rightMetrics.width;
+    const leftOverhangR = Math.max(0, (leftMetrics.actualBoundingBoxRight ?? 0));
+    const rightOverhangL = Math.max(0, (rightMetrics.actualBoundingBoxLeft ?? 0));
+
     ctx.textBaseline = "middle";
-    // Crisp text with minimal subpixel anti-aliasing
-    ctx.filter = `blur(${Math.max(0.2, finalSize * 0.002)}px)`;
     ctx.fillStyle = "white";
 
-    // Left word ends just beside the center mascot
+    // Left word ends cleanly beside the mascot (accounting for any italic overhang)
+    const leftEndX = centerX - dynamicGap / 2 - Math.max(6, leftOverhangR * 0.2);
+    const leftStartX = leftEndX - leftAdvance;
     ctx.textAlign = "right";
-    ctx.fillText(leftWord, centerX - effectiveGap / 2, center);
+    ctx.fillText(leftWord, leftEndX, center);
 
-    // Right word starts just beside the center mascot
+    // Right word starts cleanly beside the mascot (giving Allura's capital "A" curl plenty of breathing room)
+    const rightStartX = centerX + dynamicGap / 2 + Math.max(8, rightOverhangL * 1.15);
+    const rightEndX = rightStartX + rightAdvance;
     ctx.textAlign = "left";
-    ctx.fillText(rightWord, centerX + effectiveGap / 2, center);
+    ctx.fillText(rightWord, rightStartX, center);
+
+    // Custom tapered curved swoosh underlines tucked cleanly beneath each word without poking into the hair
+    const swooshBaseY = center + finalSize * 0.36;
+    const archH = finalSize * 0.105;
+    const swooshThick = Math.max(2.5, finalSize * 0.034);
+    drawCurvedSwoosh(
+      ctx,
+      leftStartX + leftAdvance * 0.14,
+      leftEndX - leftAdvance * 0.02,
+      swooshBaseY,
+      archH,
+      swooshThick
+    );
+    drawCurvedSwoosh(
+      ctx,
+      rightStartX + rightAdvance * 0.10,
+      rightEndX + rightAdvance * 0.02,
+      swooshBaseY,
+      archH,
+      swooshThick
+    );
   } else {
-    // Single unified signature (mobile portrait or single word)
+    // Single unified signature centered cleanly above mascot (mobile & tablet portrait)
     const centerX = width / 2;
-    const measured = ctx.measureText(text).width;
-    const maxAvailable = width * 0.90;
+    let measured = measureVisualWidth(text);
+    const maxAvailable = width * 0.84;
     if (measured > maxAvailable) {
       finalSize = Math.max(32, Math.floor(finalSize * (maxAvailable / measured)));
-      ctx.font = `${weight} ${finalSize}px ${font}`;
+      applyFont(finalSize);
+      measured = measureVisualWidth(text);
     }
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    // Crisp text with minimal subpixel anti-aliasing
-    ctx.filter = `blur(${Math.max(0.2, finalSize * 0.002)}px)`;
     ctx.fillStyle = "white";
     ctx.fillText(text, centerX, center);
+
+    const swooshBaseY = center + finalSize * 0.36;
+    drawCurvedSwoosh(
+      ctx,
+      centerX - measured * 0.42,
+      centerX + measured * 0.42,
+      swooshBaseY,
+      finalSize * 0.095,
+      Math.max(2, finalSize * 0.032)
+    );
   }
 }
 
 export default function InkBackground({
   text = "Sohail Akhtar",
-  fontFamily = "'Caveat', cursive",
-  fontWeight = 700,
-  centerRatio = 0.44,
-  sizeScale = 1.20,
-  wordGap = 210,
-  offsetX = -28,
+  fontFamily = "'Allura', cursive",
+  fontWeight = 400,
+  centerRatio = 0.46,
+  sizeScale = 1.34,
+  wordGap = 240,
+  offsetX = 0,
   accent,
   children,
   interactive = true,
@@ -939,7 +1021,7 @@ export default function InkBackground({
       }
     };
 
-    const targetFont = `${fontWeight || 700} 48px ${fontFamily || "'Caveat', cursive"}`;
+    const targetFont = `${fontWeight || 400} 48px ${fontFamily || "'Allura', cursive"}`;
     if (document.fonts && !document.fonts.check(targetFont)) {
       // Wait for the signature font to load before first canvas draw so fallback font never flashes
       Promise.race([
@@ -1125,7 +1207,8 @@ export default function InkBackground({
             <div
               className="flex items-center justify-between w-full max-w-[1280px] px-8 text-[#0c0d12] dark:text-white font-bold select-none"
               style={{
-                fontFamily: fontFamily || "'Caveat', cursive",
+                fontFamily: fontFamily || "'Allura', cursive",
+                fontWeight: fontWeight || 400,
                 fontSize: "clamp(3.5rem, 8.5vw, 7.5rem)",
               }}
             >
@@ -1138,9 +1221,10 @@ export default function InkBackground({
             </div>
           ) : (
             <h2
-              className="text-[#0c0d12] dark:text-white font-bold text-center select-none"
+              className="text-[#0c0d12] dark:text-white text-center select-none"
               style={{
-                fontFamily: fontFamily || "'Caveat', cursive",
+                fontFamily: fontFamily || "'Allura', cursive",
+                fontWeight: fontWeight || 400,
                 fontSize: "clamp(3.5rem, 8.5vw, 7.5rem)",
               }}
             >

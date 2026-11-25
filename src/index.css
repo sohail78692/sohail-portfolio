@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 @font-face {
-  font-family: 'Caveat';
+  font-family: 'Allura';
   font-style: normal;
-  font-weight: 700;
+  font-weight: 400;
   font-display: swap;
-  src: url('/fonts/caveat-700.woff2') format('woff2');
+  src: url('/fonts/allura-400.woff2') format('woff2');
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
