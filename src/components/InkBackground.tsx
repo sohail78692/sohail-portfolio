@@ -1466,7 +1466,7 @@ export default function InkBackground({
               </span>
             </div>
           ) : (
-            <h2
+            <h1
               className="text-[#0c0d12] dark:text-white text-center select-none"
               style={{
                 fontFamily: fontFamily || "'Allura', cursive",
@@ -1475,11 +1475,11 @@ export default function InkBackground({
               }}
             >
               {text}
-            </h2>
+            </h1>
           )}
         </div>
       ) : (
-        <h2 className="sr-only">{text}</h2>
+        <h1 className="sr-only">{text}</h1>
       )}
       {children && (
         <div

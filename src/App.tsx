@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import InkBackground from './components/InkBackground';
 import { PullCordLamp } from './components/ui/pull-cord-lamp';
+import { ContactLinks } from './components/ContactLinks';
 import { sounds } from './lib/sounds';
 
 const REACTION_FRAMES = [
@@ -27,6 +28,7 @@ export default function App() {
   const [isIntro, setIsIntro] = useState(true);
   const [isReacting, setIsReacting] = useState(false);
   const [isPoked, setIsPoked] = useState(false);
+  const [isContactThinking, setIsContactThinking] = useState(false);
   const soundEnabled = true;
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     if (typeof window !== 'undefined') {
@@ -40,6 +42,7 @@ export default function App() {
   const [mascotHintClosing, setMascotHintClosing] = useState(false);
 
   const isIntroRef = useRef(true);
+  const isContactThinkingRef = useRef(false);
   const introTimeoutsRef = useRef<number[]>([]);
   const lampTimeoutsRef = useRef<number[]>([]);
   const lampHintTimerRef = useRef<number | null>(null);
@@ -249,13 +252,24 @@ export default function App() {
     };
   }, []);
 
+  // Sync mascot thinking expression when user is near or opens "Get in touch"
+  useEffect(() => {
+    isContactThinkingRef.current = isContactThinking;
+    if (isIntroRef.current || isReacting) return;
+    if (isContactThinking) {
+      switchFrame('/mascot/react_thinking.webp');
+    } else {
+      switchFrame(lastDirectionRef.current);
+    }
+  }, [isContactThinking, isReacting, switchFrame]);
+
   // Natural Blinking Loop
   useEffect(() => {
     const blinkInterval = setInterval(() => {
-      if (isReacting || isIntroRef.current) return;
+      if (isReacting || isIntroRef.current || isContactThinkingRef.current) return;
       switchFrame('/mascot/react_blink.webp');
       setTimeout(() => {
-        if (!isReacting && !isIntroRef.current) {
+        if (!isReacting && !isIntroRef.current && !isContactThinkingRef.current) {
           switchFrame(lastDirectionRef.current);
         }
       }, 160);
@@ -362,7 +376,11 @@ export default function App() {
     setTimeout(() => {
       setIsPoked(false);
       setIsReacting(false);
-      switchFrame(lastDirectionRef.current);
+      switchFrame(
+        isContactThinkingRef.current
+          ? '/mascot/react_thinking.webp'
+          : lastDirectionRef.current
+      );
     }, 900);
   }, [soundEnabled, switchFrame, dismissMascotHint]);
 
@@ -440,7 +458,9 @@ export default function App() {
       const fullPath = `/mascot/${frameName}`;
       if (lastDirectionRef.current !== fullPath) {
         lastDirectionRef.current = fullPath;
-        switchFrame(fullPath);
+        if (!isContactThinkingRef.current) {
+          switchFrame(fullPath);
+        }
       }
     };
 
@@ -600,6 +620,15 @@ export default function App() {
 
           {/* Interactive Mascot Display Anchored Down Responsively */}
           <div 
+            role="button"
+            tabIndex={0}
+            aria-label="Poke Sohail for a reaction"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handlePoke();
+              }
+            }}
             onPointerDown={(e) => {
               if (!checkMascotHit(e.clientX, e.clientY)) {
                 // Clicked on transparent empty space around mascot — forward to fluid ink background
@@ -625,7 +654,7 @@ export default function App() {
               }
               e.stopPropagation();
             }}
-            className={`relative w-[min(320px,82vw)] aspect-square xs:w-[360px] sm:w-[420px] md:w-[460px] lg:w-[480px] max-h-[48vh] landscape:max-h-[68vh] pointer-events-auto select-none ${
+            className={`relative w-[min(320px,82vw)] aspect-square xs:w-[360px] sm:w-[420px] md:w-[460px] lg:w-[480px] max-h-[48vh] landscape:max-h-[68vh] pointer-events-auto select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50 rounded-2xl ${
               isIntro ? 'animate-entrance' : isPoked ? 'animate-squish' : ''
             }`}
             title="Click to poke Sohail!"
@@ -646,6 +675,9 @@ export default function App() {
         </div>
 
       </div>
+
+      {/* Minimalist Contact & Social Links (Mascot Speech Bubble) */}
+      <ContactLinks onContactInterestChange={setIsContactThinking} />
 
     </main>
   );
