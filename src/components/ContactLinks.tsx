@@ -34,11 +34,26 @@ function SocialIcon({ id, className = 'w-4 h-4' }: { id: SocialLink['id']; class
 }
 
 interface ContactLinksProps {
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   onContactInterestChange?: (active: boolean) => void;
 }
 
-export function ContactLinks({ onContactInterestChange }: ContactLinksProps) {
-  const [open, setOpen] = useState(false);
+export function ContactLinks({
+  isOpen,
+  onOpenChange,
+  onContactInterestChange,
+}: ContactLinksProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = isOpen ?? internalOpen;
+  const setOpen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const resolved = typeof next === 'function' ? next(open) : next;
+      if (isOpen === undefined) setInternalOpen(resolved);
+      onOpenChange?.(resolved);
+    },
+    [isOpen, open, onOpenChange]
+  );
   const [rendered, setRendered] = useState(false);
   const [closing, setClosing] = useState(false);
   const [hoverTrigger, setHoverTrigger] = useState(false);
@@ -60,7 +75,7 @@ export function ContactLinks({ onContactInterestChange }: ContactLinksProps) {
     setClosing(false);
     setRendered(true);
     setOpen(true);
-  }, []);
+  }, [setOpen]);
 
   const closeCallouts = useCallback(() => {
     if (!open) return;
@@ -73,7 +88,20 @@ export function ContactLinks({ onContactInterestChange }: ContactLinksProps) {
       setClosing(false);
       closeTimerRef.current = null;
     }, 220);
-  }, [open]);
+  }, [open, setOpen]);
+
+  // Sync rendered/closing when controlled isOpen flips false externally (e.g. About opened)
+  useEffect(() => {
+    if (isOpen === false && rendered && !closing) {
+      setClosing(true);
+      if (closeTimerRef.current !== null) clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = window.setTimeout(() => {
+        setRendered(false);
+        setClosing(false);
+        closeTimerRef.current = null;
+      }, 220);
+    }
+  }, [isOpen, rendered, closing]);
 
   const toggleOpen = useCallback(() => {
     if (open) closeCallouts();

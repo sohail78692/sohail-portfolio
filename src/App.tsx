@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import InkBackground from './components/InkBackground';
 import { PullCordLamp } from './components/ui/pull-cord-lamp';
 import { ContactLinks } from './components/ContactLinks';
+import { AboutModal } from './components/AboutModal';
 import { sounds } from './lib/sounds';
 
 const REACTION_FRAMES = [
@@ -29,6 +30,9 @@ export default function App() {
   const [isReacting, setIsReacting] = useState(false);
   const [isPoked, setIsPoked] = useState(false);
   const [isContactThinking, setIsContactThinking] = useState(false);
+  const [isAboutHappy, setIsAboutHappy] = useState(false);
+  const [isAboutOpen, setIsAboutOpen] = useState(false);
+  const [isContactOpen, setIsContactOpen] = useState(false);
   const soundEnabled = true;
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     if (typeof window !== 'undefined') {
@@ -43,6 +47,7 @@ export default function App() {
 
   const isIntroRef = useRef(true);
   const isContactThinkingRef = useRef(false);
+  const isAboutHappyRef = useRef(false);
   const introTimeoutsRef = useRef<number[]>([]);
   const lampTimeoutsRef = useRef<number[]>([]);
   const lampHintTimerRef = useRef<number | null>(null);
@@ -266,24 +271,27 @@ export default function App() {
     };
   }, []);
 
-  // Sync mascot thinking expression when user is near or opens "Get in touch"
+  // Sync mascot expression when user hovers/opens "Get in touch" (thinking) or "About" (happy)
   useEffect(() => {
     isContactThinkingRef.current = isContactThinking;
+    isAboutHappyRef.current = isAboutHappy;
     if (isIntroRef.current || isReacting) return;
     if (isContactThinking) {
       switchFrame('/mascot/react_thinking.webp');
+    } else if (isAboutHappy) {
+      switchFrame('/mascot/react_happy.webp');
     } else {
       switchFrame(lastDirectionRef.current);
     }
-  }, [isContactThinking, isReacting, switchFrame]);
+  }, [isContactThinking, isAboutHappy, isReacting, switchFrame]);
 
   // Natural Blinking Loop
   useEffect(() => {
     const blinkInterval = setInterval(() => {
-      if (isReacting || isIntroRef.current || isContactThinkingRef.current) return;
+      if (isReacting || isIntroRef.current || isContactThinkingRef.current || isAboutHappyRef.current) return;
       switchFrame('/mascot/react_blink.webp');
       setTimeout(() => {
-        if (!isReacting && !isIntroRef.current && !isContactThinkingRef.current) {
+        if (!isReacting && !isIntroRef.current && !isContactThinkingRef.current && !isAboutHappyRef.current) {
           switchFrame(lastDirectionRef.current);
         }
       }, 160);
@@ -393,7 +401,9 @@ export default function App() {
       switchFrame(
         isContactThinkingRef.current
           ? '/mascot/react_thinking.webp'
-          : lastDirectionRef.current
+          : isAboutHappyRef.current
+            ? '/mascot/react_happy.webp'
+            : lastDirectionRef.current
       );
     }, 900);
   }, [soundEnabled, switchFrame, dismissMascotHint]);
@@ -472,7 +482,7 @@ export default function App() {
       const fullPath = `/mascot/${frameName}`;
       if (lastDirectionRef.current !== fullPath) {
         lastDirectionRef.current = fullPath;
-        if (!isContactThinkingRef.current) {
+        if (!isContactThinkingRef.current && !isAboutHappyRef.current) {
           switchFrame(fullPath);
         }
       }
@@ -690,8 +700,25 @@ export default function App() {
 
       </div>
 
-      {/* Minimalist Contact & Social Links (Mascot Speech Bubble) */}
-      <ContactLinks onContactInterestChange={setIsContactThinking} />
+      {/* About + Resume Callouts (Bottom-Left Trigger + Radiating Arrows) */}
+      <AboutModal
+        isOpen={isAboutOpen}
+        onOpenChange={(next) => {
+          setIsAboutOpen(next);
+          if (next) setIsContactOpen(false);
+        }}
+        onAboutInterestChange={setIsAboutHappy}
+      />
+
+      {/* Minimalist Contact & Social Links (Bottom-Right Trigger + Radiating Arrows) */}
+      <ContactLinks
+        isOpen={isContactOpen}
+        onOpenChange={(next) => {
+          setIsContactOpen(next);
+          if (next) setIsAboutOpen(false);
+        }}
+        onContactInterestChange={setIsContactThinking}
+      />
 
     </main>
   );

@@ -272,6 +272,79 @@
   }
 }
 
+@keyframes drawer-slide-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-28px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes drawer-slide-out {
+  0% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-28px) scale(0.985);
+  }
+}
+
+@keyframes lanyard-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-90px) rotate(4deg) scale(0.96);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(6px) rotate(-2.2deg) scale(1);
+  }
+  72% {
+    transform: translateY(-2px) rotate(1.1deg);
+  }
+  88% {
+    transform: translateY(1px) rotate(-0.4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes lanyard-retract {
+  0% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70px) rotate(3deg) scale(0.96);
+  }
+}
+
+@keyframes lanyard-pull-up {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(0, 10px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -105vh, 0) scale(0.94);
+  }
+}
+
+.animate-lanyard-pull-up {
+  animation: lanyard-pull-up 0.42s cubic-bezier(0.32, 0, 0.2, 1) forwards;
+}
+
 .animate-lamp-hint {
   animation: lamp-hint-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -324,6 +397,24 @@
 
 .animate-callouts-exit {
   animation: callouts-exit 0.22s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.animate-drawer-in {
+  animation: drawer-slide-in 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-drawer-out {
+  animation: drawer-slide-out 0.22s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.animate-lanyard-drop {
+  transform-origin: top center;
+  animation: lanyard-drop 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-lanyard-retract {
+  transform-origin: top center;
+  animation: lanyard-retract 0.24s cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 .glass-surface {

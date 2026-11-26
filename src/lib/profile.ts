@@ -6,8 +6,22 @@ export interface SocialLink {
 }
 
 export const PROFILE = {
-  email: 'sohail786akh@gmail.com',
+  name: 'Sohail Akhtar',
+  role: 'Creative & Full-Stack Developer',
+  location: 'India · Open to remote',
   availability: 'Available',
+  email: 'sohail786akh@gmail.com',
+  bio: 'Crafting expressive web interfaces, interactive WebGL motion, and resilient full-stack applications with an obsession for speed and tactile detail.',
+  stack: [
+    'React',
+    'TypeScript',
+    'Next.js',
+    'Node.js',
+    'Tailwind CSS',
+    'WebGL / Three.js',
+  ],
+  // Drop your resume PDF in `public/resume.pdf` and set `'/resume.pdf'`, or paste a hosted URL.
+  resumeUrl: '',
   socials: [
     {
       id: 'github',
