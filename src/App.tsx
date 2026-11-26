@@ -224,31 +224,45 @@ export default function App() {
     };
   }, [switchFrame]);
 
-  // Preload & pre-decode remaining frames during idle time so swaps never flicker or blank
+  // Preload & pre-decode remaining frames after initial load/intro so mobile LCP & TBT stay fast
   const preloadedImgsRef = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
     let cancelled = false;
-    const preloadRemaining = () => {
+    const preloadCritical = () => {
       if (cancelled) return;
-      preloadedImgsRef.current = ALL_FRAMES.filter(f => f !== 'react_happy.webp').map(f => {
+      for (const f of ['react_wink.webp', 'dir_center.webp']) {
         const img = new Image();
         img.src = `/mascot/${f}`;
         img.decode?.().catch(() => {});
-        return img;
-      });
+        preloadedImgsRef.current.push(img);
+      }
     };
 
-    const timer = window.setTimeout(() => {
+    const preloadRemaining = () => {
+      if (cancelled) return;
+      const skipped = new Set(['react_happy.webp', 'react_wink.webp', 'dir_center.webp']);
+      for (const f of ALL_FRAMES) {
+        if (skipped.has(f)) continue;
+        const img = new Image();
+        img.src = `/mascot/${f}`;
+        img.decode?.().catch(() => {});
+        preloadedImgsRef.current.push(img);
+      }
+    };
+
+    const criticalTimer = window.setTimeout(preloadCritical, 450);
+    const restTimer = window.setTimeout(() => {
       if ('requestIdleCallback' in window) {
         (window as Window & { requestIdleCallback: (cb: () => void) => number }).requestIdleCallback(preloadRemaining);
       } else {
         preloadRemaining();
       }
-    }, 700);
+    }, 2800);
 
     return () => {
       cancelled = true;
-      clearTimeout(timer);
+      clearTimeout(criticalTimer);
+      clearTimeout(restTimer);
     };
   }, []);
 

@@ -25,11 +25,21 @@ class SoundEngine {
   private audioElements: Map<string, HTMLAudioElement[]> = new Map();
   private poolIndices: Map<string, number> = new Map();
   private isUnlocked = false;
+  private isPreloaded = false;
 
   constructor() {
     if (typeof window !== 'undefined') {
       this.init();
     }
+  }
+
+  private ensurePreloaded() {
+    if (this.isPreloaded) return;
+    this.isPreloaded = true;
+    this.preloadSound('click', CLICK_SOUND_URI);
+    this.preloadSound('pop', POP_SOUND_URI);
+    this.preloadSound('chime', CHIME_SOUND_URI);
+    this.preloadSound('mute', MUTE_SOUND_URI);
   }
 
   private init() {
@@ -42,14 +52,19 @@ class SoundEngine {
       this.ctx = null;
     }
 
-    // Pre-decode all sound URIs into AudioBuffers
-    this.preloadSound('click', CLICK_SOUND_URI);
-    this.preloadSound('pop', POP_SOUND_URI);
-    this.preloadSound('chime', CHIME_SOUND_URI);
-    this.preloadSound('mute', MUTE_SOUND_URI);
+    // Defer base64 audio decoding out of initial page-load critical path
+    const idleLoad = () => this.ensurePreloaded();
+    window.setTimeout(() => {
+      if ('requestIdleCallback' in window) {
+        (window as Window & { requestIdleCallback: (cb: () => void) => number }).requestIdleCallback(idleLoad);
+      } else {
+        idleLoad();
+      }
+    }, 1500);
 
     // Setup global capture listeners to unlock audio on the very first touch/pointerdown anywhere
     const unlockHandler = () => {
+      this.ensurePreloaded();
       this.unlock();
     };
 
@@ -94,6 +109,7 @@ class SoundEngine {
    * Synchronously resumes the AudioContext on user gesture
    */
   unlock() {
+    this.ensurePreloaded();
     if (this.isUnlocked && this.ctx?.state === 'running') return;
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});

@@ -43,9 +43,9 @@ export interface InkBackgroundProps {
 // The velocity field is solved on a grid this many cells on its short side;
 // the ink is drawn on a finer one.
 const isMobileViewport = typeof window !== "undefined" && window.innerWidth < 768;
-const SIM = isMobileViewport ? 64 : 96;
-const DYE = isMobileViewport ? 384 : 512;
-const PRESSURE_ITERATIONS = isMobileViewport ? 6 : 10;
+const SIM = isMobileViewport ? 48 : 96;
+const DYE = isMobileViewport ? 320 : 512;
+const PRESSURE_ITERATIONS = isMobileViewport ? 4 : 10;
 // How fast stirred ink fades away, and how fast velocity calms down.
 const DYE_FADE = 0.35;
 const VELOCITY_FADE = 1.2;
@@ -319,6 +319,7 @@ interface Fluid {
     radius: number
   ) => void;
   step: (dt: number, gather: number, reveal?: number, crown?: CrownMotion) => void;
+  stepIdle: (gather: number, reveal?: number, crown?: CrownMotion) => void;
   draw: () => void;
   destroy: () => void;
 }
@@ -660,6 +661,22 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
         blit(dye.write);
         dye.swap();
       }
+    },
+    stepIdle(gather, reveal = 1.15, crownMotion) {
+      if (destroyed || !dye?.read || gl.isContextLost() || gather <= 0) return;
+      const p = run("gather", [1 / dye.read.w, 1 / dye.read.h]);
+      if (!p) return;
+      bind(p, "uDye", dye.read.tex);
+      bind(p, "uMask", mask);
+      bind(p, "uCrownMask", crownMask);
+      gl.uniform2f(p.uniforms.crownCenter, crownMotion?.centerX ?? 0.5, crownMotion?.centerY ?? 0.5);
+      gl.uniform2f(p.uniforms.crownOffset, crownMotion?.offsetX ?? 0, crownMotion?.offsetY ?? 0);
+      gl.uniform1f(p.uniforms.crownAngle, crownMotion?.angle ?? 0);
+      gl.uniform1f(p.uniforms.crownAspect, aspect);
+      gl.uniform1f(p.uniforms.rate, gather);
+      gl.uniform1f(p.uniforms.reveal, reveal);
+      blit(dye.write);
+      dye.swap();
     },
     draw() {
       if (destroyed || !dye?.read?.tex || gl.isContextLost() || !gl.isTexture(dye.read.tex)) return;
@@ -1092,7 +1109,7 @@ export default function InkBackground({
       if (width < 2 || height < 2) {
         return;
       }
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, width < 768 ? 1.25 : 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       fluid.resize(canvas.width, canvas.height);
@@ -1194,7 +1211,13 @@ export default function InkBackground({
         };
       }
 
-      fluid.step(dt, gather, reveal, crownMotion);
+      const isFluidActive = !reduceMotion && (age < 1500 || now - touched < 2600);
+      if (isFluidActive) {
+        fluid.step(dt, gather, reveal, crownMotion);
+      } else {
+        // Lightweight 1-pass gather for idle crown hover without running 16+ Navier-Stokes passes
+        fluid.stepIdle(gather, reveal, crownMotion);
+      }
       fluid.draw();
       if (!isDisposed && visible && !reduceMotion) {
         raf = requestAnimationFrame(frame);
