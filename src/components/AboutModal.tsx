@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { User, X, ArrowUpRight, Check, Mail, FileText } from 'lucide-react';
-import Lanyard from './Lanyard';
 import { generateLanyardCardTextures } from '../lib/lanyardCardTextures';
 import { PROFILE } from '../lib/profile';
 import { sounds } from '../lib/sounds';
+
+const Lanyard = lazy(() => import('./Lanyard'));
 
 interface AboutModalProps {
   isOpen: boolean;
@@ -31,27 +32,24 @@ export function AboutModal({
   const requestTimerRef = useRef<number | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const wasOpenRef = useRef(false);
+  const warmingStartedRef = useRef(false);
 
-  // Pre-generate crisp 1024x1440 card textures and warm WebGL renderer after initial hero paint
-  useEffect(() => {
-    let cancelled = false;
+  // Warm card textures + lazy Three.js Lanyard chunk on user intent (hover/focus/pointerdown/open)
+  // rather than on initial load so initial FCP/LCP/TBT stay fast.
+  const warmLanyard = () => {
+    if (!lanyardReady) setLanyardReady(true);
+    if (warmingStartedRef.current) return;
+    warmingStartedRef.current = true;
     generateLanyardCardTextures().then((res) => {
-      if (!cancelled) setTextures(res);
+      setTextures(res);
     });
-    const warmTimer = window.setTimeout(() => {
-      if (!cancelled) setLanyardReady(true);
-    }, 600);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(warmTimer);
-    };
-  }, []);
+  };
 
   useEffect(() => {
-    if (isOpen && !lanyardReady) {
-      setLanyardReady(true);
+    if (isOpen) {
+      warmLanyard();
     }
-  }, [isOpen, lanyardReady]);
+  }, [isOpen]);
 
   // Track responsive breakpoint for anchor ('left' on desktop, 'center' on mobile)
   useEffect(() => {
@@ -159,40 +157,47 @@ export function AboutModal({
                 : 'opacity-0 invisible pointer-events-none'
           }`}
         >
-          <Lanyard
-            frontImage={textures?.frontImage}
-            backImage={textures?.backImage}
-            imageFit="cover"
-            cardColor="#0c1018"
-            orientation="portrait"
-            finish="glossy"
-            cornerRadius={0.3}
-            size={isDesktop ? 0.56 : 0.44}
-            anchor={isDesktop ? 'left' : 'center'}
-            strapLength={isDesktop ? 0.36 : 0.32}
-            strapColor="#272a32"
-            strapWidth={0.75}
-            metal="silver"
-            gravity={isDesktop ? 1.3 : 1.25}
-            damping={isDesktop ? 0.65 : 0.75}
-            elasticity={0.5}
-            breeze={0.45}
-            interactive={isOpen}
-            intro={isDesktop}
-            active={visible}
-          />
+          <Suspense fallback={null}>
+            <Lanyard
+              frontImage={textures?.frontImage}
+              backImage={textures?.backImage}
+              imageFit="cover"
+              cardColor="#0c1018"
+              orientation="portrait"
+              finish="glossy"
+              cornerRadius={0.3}
+              size={isDesktop ? 0.56 : 0.44}
+              anchor={isDesktop ? 'left' : 'center'}
+              strapLength={isDesktop ? 0.36 : 0.32}
+              strapColor="#272a32"
+              strapWidth={0.75}
+              metal="silver"
+              gravity={isDesktop ? 1.3 : 1.25}
+              damping={isDesktop ? 0.65 : 0.75}
+              elasticity={0.5}
+              breeze={0.45}
+              interactive={isOpen}
+              intro={isDesktop}
+              active={visible}
+            />
+          </Suspense>
         </div>
       )}
 
       {/* Bottom-Left Trigger & Resume Action (stacked on mobile so Get in touch never overlaps) */}
       <div
         className="fixed bottom-5 left-5 sm:bottom-8 sm:left-8 z-40 flex flex-col-reverse items-start sm:flex-row sm:items-center gap-2"
-        onMouseEnter={() => setIsHoveringTrigger(true)}
+        onMouseEnter={() => {
+          setIsHoveringTrigger(true);
+          warmLanyard();
+        }}
         onMouseLeave={() => setIsHoveringTrigger(false)}
       >
         <button
           ref={triggerRef}
           type="button"
+          onPointerDown={warmLanyard}
+          onFocus={warmLanyard}
           onClick={toggleOpen}
           aria-expanded={isOpen}
           aria-label={isOpen ? 'Close about and resume' : 'Open about and resume'}

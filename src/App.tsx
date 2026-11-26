@@ -255,14 +255,14 @@ export default function App() {
       }
     };
 
-    const criticalTimer = window.setTimeout(preloadCritical, 450);
+    const criticalTimer = window.setTimeout(preloadCritical, 800);
     const restTimer = window.setTimeout(() => {
       if ('requestIdleCallback' in window) {
         (window as Window & { requestIdleCallback: (cb: () => void) => number }).requestIdleCallback(preloadRemaining);
       } else {
         preloadRemaining();
       }
-    }, 2800);
+    }, 5500);
 
     return () => {
       cancelled = true;

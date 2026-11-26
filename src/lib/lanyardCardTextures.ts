@@ -285,8 +285,25 @@ export async function generateLanyardCardTextures(): Promise<{
     bctx.fillText('Click to flip back', 80, CARD_H - 64);
   }
 
-  return {
-    frontImage: frontCanvas.toDataURL('image/png'),
-    backImage: backCanvas.toDataURL('image/png'),
-  };
+  const toImageUrl = (canvas: HTMLCanvasElement): Promise<string> =>
+    new Promise((resolve) => {
+      canvas.toBlob(
+        (blob) => {
+          if (blob) {
+            resolve(URL.createObjectURL(blob));
+          } else {
+            resolve(canvas.toDataURL('image/webp', 0.92));
+          }
+        },
+        'image/webp',
+        0.92
+      );
+    });
+
+  const [frontImage, backImage] = await Promise.all([
+    toImageUrl(frontCanvas),
+    toImageUrl(backCanvas),
+  ]);
+
+  return { frontImage, backImage };
 }
