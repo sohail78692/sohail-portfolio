@@ -20,6 +20,7 @@ export function AboutModal({
   const [textures, setTextures] = useState<{
     frontImage: string;
     backImage: string;
+    strapImage: string;
   } | null>(null);
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 640 : true
@@ -161,6 +162,7 @@ export function AboutModal({
             <Lanyard
               frontImage={textures?.frontImage}
               backImage={textures?.backImage}
+              strapImage={textures?.strapImage}
               imageFit="cover"
               cardColor="#0c1018"
               orientation="portrait"

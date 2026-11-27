@@ -104,6 +104,7 @@ function loadMascot(src: string): Promise<HTMLImageElement | null> {
 export async function generateLanyardCardTextures(): Promise<{
   frontImage: string;
   backImage: string;
+  strapImage: string;
 }> {
   if (document.fonts?.ready) {
     try {
@@ -285,6 +286,50 @@ export async function generateLanyardCardTextures(): Promise<{
     bctx.fillText('Click to flip back', 80, CARD_H - 64);
   }
 
+  // ==========================================================
+  // 3. WOVEN STRAP TEXTURE (620 x 192, tiles along band)
+  // ==========================================================
+  const strapCanvas = document.createElement('canvas');
+  strapCanvas.width = 620;
+  strapCanvas.height = 192;
+  const sctx = strapCanvas.getContext('2d');
+  if (sctx) {
+    // Deep woven slate base
+    sctx.fillStyle = '#1b1f29';
+    sctx.fillRect(0, 0, 620, 192);
+
+    // Subtle woven rib texture across the strap
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+    for (let x = 0; x < 620; x += 6) {
+      sctx.fillRect(x, 0, 2, 192);
+    }
+
+    // Stitched selvedge borders (top & bottom edges of the horizontal image)
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    for (let x = 8; x < 620; x += 20) {
+      sctx.fillRect(x, 12, 10, 3);
+      sctx.fillRect(x, 177, 10, 3);
+    }
+
+    // Crisp woven brand lettering sized to fit cleanly above the clamp
+    sctx.textBaseline = 'middle';
+    sctx.textAlign = 'center';
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    sctx.font = '700 32px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+    sctx.fillText('SOHAIL STUDIO', 185, 97);
+
+    // Minimalist divider dot
+    sctx.fillStyle = '#34d399';
+    sctx.beginPath();
+    sctx.arc(348, 96, 5, 0, Math.PI * 2);
+    sctx.fill();
+
+    // Secondary woven tag
+    sctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+    sctx.font = '600 26px ui-monospace, SFMono-Regular, monospace';
+    sctx.fillText('CREATIVE DEV', 485, 97);
+  }
+
   const toImageUrl = (canvas: HTMLCanvasElement): Promise<string> =>
     new Promise((resolve) => {
       canvas.toBlob(
@@ -300,10 +345,11 @@ export async function generateLanyardCardTextures(): Promise<{
       );
     });
 
-  const [frontImage, backImage] = await Promise.all([
+  const [frontImage, backImage, strapImage] = await Promise.all([
     toImageUrl(frontCanvas),
     toImageUrl(backCanvas),
+    toImageUrl(strapCanvas),
   ]);
 
-  return { frontImage, backImage };
+  return { frontImage, backImage, strapImage };
 }
