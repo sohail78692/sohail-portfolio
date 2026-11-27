@@ -33,7 +33,7 @@ export default function App() {
   const [isAboutHappy, setIsAboutHappy] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
-  const soundEnabled = true;
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => !sounds.isMuted());
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('theme');
@@ -50,6 +50,7 @@ export default function App() {
   const isAboutHappyRef = useRef(false);
   const introTimeoutsRef = useRef<number[]>([]);
   const lampTimeoutsRef = useRef<number[]>([]);
+  const soundTimeoutsRef = useRef<number[]>([]);
   const lampHintTimerRef = useRef<number | null>(null);
   const lampInteractedRef = useRef(false);
   const mascotHintShowTimerRef = useRef<number | null>(null);
@@ -89,6 +90,7 @@ export default function App() {
 
     return () => {
       lampTimeoutsRef.current.forEach(clearTimeout);
+      soundTimeoutsRef.current.forEach(clearTimeout);
       if (lampHintTimerRef.current !== null) {
         clearTimeout(lampHintTimerRef.current);
       }
@@ -504,8 +506,250 @@ export default function App() {
     };
   }, [isReacting, switchFrame]);
 
+  const toggleSound = useCallback(() => {
+    if (isIntroRef.current) {
+      introTimeoutsRef.current.forEach(clearTimeout);
+      introTimeoutsRef.current = [];
+      isIntroRef.current = false;
+      setIsIntro(false);
+    }
+
+    soundTimeoutsRef.current.forEach(clearTimeout);
+    soundTimeoutsRef.current = [];
+
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      sounds.setMuted(!next);
+      setIsReacting(true);
+      setIsPoked(true);
+
+      // Glance up-left at the turntable, then laugh happily (ON) or act surprised (Muted)
+      switchFrame('/mascot/dir_top_left.webp');
+      const tBounce = window.setTimeout(() => setIsPoked(false), 320);
+      const t1 = window.setTimeout(() => {
+        switchFrame(next ? '/mascot/react_laugh.webp' : '/mascot/react_surprised.webp');
+        const t2 = window.setTimeout(() => {
+          setIsReacting(false);
+          switchFrame(
+            isContactThinkingRef.current
+              ? '/mascot/react_thinking.webp'
+              : isAboutHappyRef.current
+                ? '/mascot/react_happy.webp'
+                : lastDirectionRef.current
+          );
+        }, 900);
+        soundTimeoutsRef.current.push(t2);
+      }, 150);
+      soundTimeoutsRef.current.push(tBounce, t1);
+
+      return next;
+    });
+  }, [switchFrame]);
+
+  // Keyboard shortcut: 'M' toggles sound mute
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      if (e.key === 'm' || e.key === 'M') {
+        toggleSound();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [toggleSound]);
+
   return (
     <main className="fixed inset-0 h-[100dvh] w-[100dvw] overflow-hidden bg-[#f8f9fb] dark:bg-[#07080c] flex flex-col justify-end items-center select-none touch-none font-sans cursor-default transition-colors duration-500">
+
+      {/* Tactile Miniature Vinyl Turntable Sound Toggle (physical sibling to top-right Lamp) */}
+      <button
+        type="button"
+        onClick={toggleSound}
+        aria-pressed={!soundEnabled}
+        aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
+        title={soundEnabled ? 'Sound on (M) — click to mute' : 'Sound muted (M) — click to unmute'}
+        className="group fixed top-5 left-5 sm:top-8 sm:left-8 z-40 flex items-center gap-2.5 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/30 dark:focus-visible:ring-white/35 rounded-2xl active:scale-95 transition-transform duration-200"
+      >
+        <div
+          className={`relative w-[56px] h-[56px] sm:w-[64px] sm:h-[64px] transition-opacity duration-300 ${
+            soundEnabled ? 'opacity-100' : 'opacity-75 hover:opacity-95'
+          }`}
+        >
+          {/* Machined Brushed-Metal Plinth Housing (Light: Anodized Silver / Dark: Gunmetal Obsidian) */}
+          <div
+            aria-hidden="true"
+            className="
+              absolute inset-0 rounded-[18px]
+              bg-gradient-to-br from-white via-[#f1f3f7] to-[#e2e6ee]
+              dark:from-[#1d2230] dark:via-[#141822] dark:to-[#0c0e15]
+              border border-zinc-900/15 dark:border-white/15
+              shadow-[0_12px_28px_-8px_rgba(0,0,0,0.2),inset_0_1px_1px_rgba(255,255,255,0.95)]
+              dark:shadow-[0_14px_30px_-8px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.12)]
+              transition-colors duration-500
+            "
+          />
+
+          {/* Recessed Circular Platter Well + Strobe Rim */}
+          <div
+            aria-hidden="true"
+            className="
+              absolute inset-[5px] rounded-full
+              bg-zinc-900/[0.06] dark:bg-black/55
+              border border-zinc-900/12 dark:border-white/10
+              shadow-[inset_0_2px_5px_rgba(0,0,0,0.22)]
+              dark:shadow-[inset_0_2px_6px_rgba(0,0,0,0.9)]
+            "
+          />
+
+          {/* Micro Recessed Status LED (bottom-left of plinth) */}
+          <span
+            aria-hidden="true"
+            className={`absolute bottom-[6px] left-[6px] w-[5px] h-[5px] rounded-full ring-1 ring-black/15 dark:ring-black/60 transition-all duration-300 ${
+              soundEnabled
+                ? 'bg-emerald-500 dark:bg-emerald-400 shadow-[0_0_5px_rgba(52,211,153,0.85)]'
+                : 'bg-zinc-400/70 dark:bg-zinc-600'
+            }`}
+          />
+
+          {/* Spinning Vinyl Record on Machined Aluminum Platter */}
+          <svg
+            viewBox="0 0 64 64"
+            fill="none"
+            aria-hidden="true"
+            className={`relative w-full h-full p-[3px] ${
+              soundEnabled
+                ? 'animate-[spin_5.5s_linear_infinite] motion-reduce:animate-none'
+                : ''
+            }`}
+          >
+            {/* Machined aluminum platter edge peeking beneath vinyl */}
+            <circle
+              cx="32"
+              cy="32"
+              r="24.2"
+              className="stroke-zinc-400/60 dark:stroke-zinc-500/45"
+              strokeWidth="1.1"
+            />
+            {/* Deep jet-black vinyl disc */}
+            <circle cx="32" cy="32" r="23.2" fill="#090b10" />
+            {/* Dense fine micro-grooves */}
+            <circle cx="32" cy="32" r="21.4" stroke="white" strokeOpacity="0.08" strokeWidth="0.45" />
+            <circle cx="32" cy="32" r="19.8" stroke="white" strokeOpacity="0.06" strokeWidth="0.45" />
+            <circle cx="32" cy="32" r="18.2" stroke="white" strokeOpacity="0.1" strokeWidth="0.45" />
+            <circle cx="32" cy="32" r="16.6" stroke="white" strokeOpacity="0.06" strokeWidth="0.45" />
+            <circle cx="32" cy="32" r="15.0" stroke="white" strokeOpacity="0.09" strokeWidth="0.45" />
+            <circle cx="32" cy="32" r="13.4" stroke="white" strokeOpacity="0.06" strokeWidth="0.45" />
+            <circle cx="32" cy="32" r="11.8" stroke="white" strokeOpacity="0.1" strokeWidth="0.45" />
+            {/* Lead-out groove ring */}
+            <circle cx="32" cy="32" r="9.8" stroke="white" strokeOpacity="0.14" strokeWidth="0.5" />
+            {/* Warm studio record label with rotation mark */}
+            <circle
+              cx="32"
+              cy="32"
+              r="7.8"
+              className={`transition-colors duration-500 ${
+                soundEnabled ? 'fill-[#ebe4d6]' : 'fill-[#b8b4ac]'
+              }`}
+            />
+            <circle cx="32" cy="32" r="6.3" stroke="#18181b" strokeOpacity="0.22" strokeWidth="0.5" />
+            {/* Tiny rotation index dash on label so spin is unmistakably visible */}
+            <line
+              x1="32"
+              y1="26.5"
+              x2="32"
+              y2="28.3"
+              stroke="#18181b"
+              strokeOpacity="0.55"
+              strokeWidth="0.9"
+              strokeLinecap="round"
+            />
+            {/* Brushed chrome spindle */}
+            <circle cx="32" cy="32" r="1.8" fill="#d4d4d8" stroke="#18181b" strokeWidth="0.5" />
+          </svg>
+
+          {/* Fixed Room-Light Bow-Tie Reflection Across Spinning Grooves */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-[7px] rounded-full pointer-events-none opacity-65 dark:opacity-55"
+            style={{
+              background:
+                'conic-gradient(from 38deg, transparent 0deg, rgba(255,255,255,0.22) 22deg, transparent 50deg, transparent 180deg, rgba(255,255,255,0.16) 202deg, transparent 230deg)',
+            }}
+          />
+
+          {/* Gimbaled Brushed-Chrome Tonearm with Counterweight & Angled Headshell */}
+          <svg
+            viewBox="0 0 64 64"
+            fill="none"
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full p-[3px] pointer-events-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.45)]"
+          >
+            {/* Gimbal housing ring */}
+            <circle
+              cx="53"
+              cy="11"
+              r="4.5"
+              className="fill-zinc-300 dark:fill-zinc-600 stroke-zinc-900/25 dark:stroke-black/60 transition-colors duration-500"
+              strokeWidth="0.9"
+            />
+            <circle cx="53" cy="11" r="2.2" className="fill-zinc-500 dark:fill-zinc-300" />
+            <g
+              style={{
+                transformOrigin: '53px 11px',
+                transform: soundEnabled ? 'rotate(0deg)' : 'rotate(-25deg)',
+                transition: 'transform 400ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              {/* Machined counterweight cylinder */}
+              <rect
+                x="51.2"
+                y="4.8"
+                width="3.6"
+                height="4.2"
+                rx="0.9"
+                transform="rotate(24 53 7)"
+                className="fill-zinc-500 dark:fill-zinc-400 stroke-black/30"
+                strokeWidth="0.5"
+              />
+              {/* Sleek S-curve tonearm tube */}
+              <path
+                d="M53 11 C50 22 48.5 29 42.5 38.5"
+                className="stroke-zinc-600 dark:stroke-zinc-200 transition-colors duration-500"
+                strokeWidth="1.65"
+                strokeLinecap="round"
+              />
+              {/* Angled cartridge headshell + finger lift */}
+              <rect
+                x="39.4"
+                y="37.2"
+                width="3.6"
+                height="5.6"
+                rx="0.8"
+                transform="rotate(32 41.2 40)"
+                className="fill-zinc-900 dark:fill-white transition-colors duration-500"
+              />
+              <path
+                d="M42.8 39.2 L44.8 40.4"
+                className="stroke-zinc-700 dark:stroke-zinc-300"
+                strokeWidth="0.9"
+                strokeLinecap="round"
+              />
+            </g>
+          </svg>
+        </div>
+
+        {/* Subtle Handwritten Whisper Label on Hover */}
+        <span
+          className="text-[20px] leading-none text-zinc-800/85 dark:text-white/85 opacity-0 -translate-x-1 group-hover:opacity-90 group-hover:translate-x-0 group-focus-visible:opacity-90 group-focus-visible:translate-x-0 transition-all duration-200"
+          style={{ fontFamily: "'Allura', cursive" }}
+        >
+          {soundEnabled ? 'sound' : 'muted'}
+        </span>
+      </button>
 
       {/* 21st.dev / TactileUI Pull-Cord Pendant Lamp Theme Toggle */}
       <div

@@ -424,3 +424,16 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
 }
+
+@keyframes wave-flow {
+  0% {
+    transform: translateX(0px);
+  }
+  100% {
+    transform: translateX(-16px);
+  }
+}
+
+.animate-wave-flow {
+  animation: wave-flow 1.6s linear infinite;
+}

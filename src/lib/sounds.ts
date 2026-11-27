@@ -26,10 +26,36 @@ class SoundEngine {
   private poolIndices: Map<string, number> = new Map();
   private isUnlocked = false;
   private isPreloaded = false;
+  private muted = false;
 
   constructor() {
     if (typeof window !== 'undefined') {
+      try {
+        this.muted = localStorage.getItem('soundEnabled') === 'false';
+      } catch {
+        this.muted = false;
+      }
       this.init();
+    }
+  }
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  setMuted(muted: boolean) {
+    if (muted === this.muted) return;
+    if (muted) {
+      this.playMuteThud();
+      this.muted = true;
+    } else {
+      this.muted = false;
+      this.playChimeUp();
+    }
+    try {
+      localStorage.setItem('soundEnabled', muted ? 'false' : 'true');
+    } catch {
+      // Ignore storage errors in private browsing
     }
   }
 
@@ -121,6 +147,8 @@ class SoundEngine {
    * Plays sound immediately on user interaction
    */
   private play(name: string, volume = 0.5) {
+    if (this.muted) return;
+
     // 1. Ensure audio context is running
     if (this.ctx) {
       if (this.ctx.state === 'suspended') {
