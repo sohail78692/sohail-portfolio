@@ -21,6 +21,7 @@ function base64ToArrayBuffer(base64Uri: string): ArrayBuffer {
  */
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private masterOut: AudioNode | null = null;
   private buffers: Map<string, AudioBuffer> = new Map();
   private audioElements: Map<string, HTMLAudioElement[]> = new Map();
   private poolIndices: Map<string, number> = new Map();
@@ -73,22 +74,22 @@ class SoundEngine {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
+        // Warm studio limiter/compressor prevents clipping during rapid clicks/pokes
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -14;
+        comp.knee.value = 18;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.12;
+        comp.connect(this.ctx.destination);
+        this.masterOut = comp;
       }
     } catch {
       this.ctx = null;
     }
 
-    // Defer base64 audio decoding out of initial page-load critical path
-    const idleLoad = () => this.ensurePreloaded();
-    window.setTimeout(() => {
-      if ('requestIdleCallback' in window) {
-        (window as Window & { requestIdleCallback: (cb: () => void) => number }).requestIdleCallback(idleLoad);
-      } else {
-        idleLoad();
-      }
-    }, 1500);
-
-    // Setup global capture listeners to unlock audio on the very first touch/pointerdown anywhere
+    // Defer audio buffer decoding until first user gesture (zero initial TBT cost;
+    // pointerdown/touchstart/keydown capture listeners unlock & decode before click fires)
     const unlockHandler = () => {
       this.ensurePreloaded();
       this.unlock();
@@ -144,9 +145,9 @@ class SoundEngine {
   }
 
   /**
-   * Plays sound immediately on user interaction
+   * Plays sound immediately on user interaction with subtle organic pitch humanization
    */
-  private play(name: string, volume = 0.5) {
+  private play(name: string, volume = 0.5, pitchVariance = 0) {
     if (this.muted) return;
 
     // 1. Ensure audio context is running
@@ -160,10 +161,14 @@ class SoundEngine {
         try {
           const source = this.ctx.createBufferSource();
           const gainNode = this.ctx.createGain();
-          gainNode.gain.setValueAtTime(Math.max(0, Math.min(1, volume)), this.ctx.currentTime);
+          const v = Math.max(0, Math.min(1, volume));
+          gainNode.gain.setValueAtTime(v, this.ctx.currentTime);
+          if (pitchVariance > 0) {
+            source.playbackRate.value = 1 + (Math.random() * 2 - 1) * pitchVariance;
+          }
           source.buffer = buffer;
           source.connect(gainNode);
-          gainNode.connect(this.ctx.destination);
+          gainNode.connect(this.masterOut ?? this.ctx.destination);
           source.start(0);
           return; // Successfully played via Web Audio with 0 latency
         } catch {}
@@ -191,20 +196,19 @@ class SoundEngine {
 
   /**
    * Crisp, velvety tactile mechanical thock (Apple Taptic / Lubed switch)
-   * Guaranteed to play on the very first single click!
+   * with subtle organic pitch variance so rapid clicks feel alive.
    */
   playTactileClick(volume = 0.55) {
     this.unlock();
-    this.play('click', volume);
+    this.play('click', volume, 0.045);
   }
 
   /**
    * Warm, organic Minnaert bubble plop for mascot poke
-   * Guaranteed to play on the very first single click!
    */
   playMascotPop(volume = 0.7) {
     this.unlock();
-    this.play('pop', volume);
+    this.play('pop', volume, 0.06);
   }
 
   /**
@@ -212,7 +216,7 @@ class SoundEngine {
    */
   playChimeUp(volume = 0.5) {
     this.unlock();
-    this.play('chime', volume);
+    this.play('chime', volume, 0.015);
   }
 
   /**
@@ -220,7 +224,45 @@ class SoundEngine {
    */
   playMuteThud(volume = 0.45) {
     this.unlock();
-    this.play('mute', volume);
+    this.play('mute', volume, 0.02);
+  }
+
+  /**
+   * Soft procedural air-whoosh for opening/closing the 3D lanyard or overlays
+   */
+  playCardWhoosh(opening = true, volume = 0.22) {
+    if (this.muted || !this.ctx) return;
+    this.unlock();
+    try {
+      const ctx = this.ctx;
+      const dur = opening ? 0.24 : 0.19;
+      const sampleCount = Math.floor(ctx.sampleRate * dur);
+      const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.sin((i / sampleCount) * Math.PI);
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = 1.4;
+      const now = ctx.currentTime;
+      filter.frequency.setValueAtTime(opening ? 380 : 1250, now);
+      filter.frequency.exponentialRampToValueAtTime(opening ? 1350 : 320, now + dur);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(Math.max(0.01, Math.min(0.5, volume)), now + dur * 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterOut ?? ctx.destination);
+      src.start(now);
+    } catch {}
   }
 }
 

@@ -23,7 +23,7 @@ export function AboutModal({
     strapImage: string;
   } | null>(null);
   const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 640 : true
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
   const [lanyardReady, setLanyardReady] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -52,9 +52,9 @@ export function AboutModal({
     }
   }, [isOpen]);
 
-  // Track responsive breakpoint for anchor ('left' on desktop, 'center' on mobile)
+  // Track responsive breakpoint for anchor ('left' on laptop/desktop >=1024px, 'center' on mobile/tablet)
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 640px)');
+    const mq = window.matchMedia('(min-width: 1024px)');
     const onChange = () => setIsDesktop(mq.matches);
     onChange();
     mq.addEventListener('change', onChange);
@@ -110,7 +110,8 @@ export function AboutModal({
 
   const toggleOpen = () => {
     sounds.unlock();
-    sounds.playTactileClick(0.5);
+    sounds.playTactileClick(0.45);
+    sounds.playCardWhoosh(!isOpen, 0.2);
     onOpenChange(!isOpen);
   };
 

@@ -247,24 +247,25 @@ export default function App() {
 
     const preloadRemaining = () => {
       if (cancelled) return;
-      const skipped = new Set(['react_happy.webp', 'react_wink.webp', 'dir_center.webp']);
-      for (const f of ALL_FRAMES) {
-        if (skipped.has(f)) continue;
+      const remaining = ALL_FRAMES.filter(
+        (f) => f !== 'react_happy.webp' && f !== 'react_wink.webp' && f !== 'dir_center.webp'
+      );
+      let idx = 0;
+      const step = () => {
+        if (cancelled || idx >= remaining.length) return;
         const img = new Image();
-        img.src = `/mascot/${f}`;
+        img.src = `/mascot/${remaining[idx++]}`;
         img.decode?.().catch(() => {});
         preloadedImgsRef.current.push(img);
-      }
+        if (idx < remaining.length) {
+          window.setTimeout(step, 140);
+        }
+      };
+      step();
     };
 
-    const criticalTimer = window.setTimeout(preloadCritical, 800);
-    const restTimer = window.setTimeout(() => {
-      if ('requestIdleCallback' in window) {
-        (window as Window & { requestIdleCallback: (cb: () => void) => number }).requestIdleCallback(preloadRemaining);
-      } else {
-        preloadRemaining();
-      }
-    }, 5500);
+    const criticalTimer = window.setTimeout(preloadCritical, 900);
+    const restTimer = window.setTimeout(preloadRemaining, 3500);
 
     return () => {
       cancelled = true;

@@ -1109,7 +1109,7 @@ export default function InkBackground({
       if (width < 2 || height < 2) {
         return;
       }
-      const dpr = Math.min(window.devicePixelRatio || 1, width < 768 ? 1.25 : 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, width < 768 ? 1 : 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       fluid.resize(canvas.width, canvas.height);
@@ -1154,6 +1154,8 @@ export default function InkBackground({
       fluid.step(1 / 60, reduceMotion || isPastIntro ? 1.0 : 0, reduceMotion || isPastIntro ? 1.15 : 0, baseCrownMotion);
       fluid.draw();
     };
+
+    let lastIdleDraw = 0;
 
     const frame = (now: number) => {
       raf = 0;
@@ -1212,6 +1214,17 @@ export default function InkBackground({
       }
 
       const isFluidActive = !reduceMotion && (age < 1500 || now - touched < 2600);
+      const idleInterval = width < 768 ? 50 : 33;
+      if (!isFluidActive && now - lastIdleDraw < idleInterval) {
+        if (!isDisposed && visible && !reduceMotion) {
+          raf = requestAnimationFrame(frame);
+        }
+        return;
+      }
+      if (!isFluidActive) {
+        lastIdleDraw = now;
+      }
+
       if (isFluidActive) {
         fluid.step(dt, gather, reveal, crownMotion);
       } else {
