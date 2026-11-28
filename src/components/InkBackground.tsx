@@ -1047,24 +1047,86 @@ export default function InkBackground({
   const paperRef = useRef<HTMLSpanElement>(null);
   const inkRef = useRef<HTMLSpanElement>(null);
   const [failed, setFailed] = useState(false);
+  const [vectorLayout, setVectorLayout] = useState<{
+    size: number;
+    center: number;
+    measured: number;
+  } | null>(null);
   const [contentTop, setContentTop] = useState<number | null>(null);
   const [crown, setCrown] = useState<CrownLayout | null>(null);
 
   useEffect(() => {
     const root = rootRef.current;
     const canvas = canvasRef.current;
-    const gl = canvas?.getContext("webgl2", {
-      alpha: false,
-      antialias: false,
-      depth: false,
-      preserveDrawingBuffer: false,
-    });
     const probe = document
       .createElement("canvas")
       .getContext("2d", { willReadFrequently: true });
     if (!(root && canvas && probe)) {
       return;
     }
+
+    const isMobile = (root.getBoundingClientRect().width || window.innerWidth) < 768;
+    if (isMobile) {
+      // On mobile viewports, render crisp Retina-sharp vector typography + SVG crown & swoosh
+      // instead of low-res WebGL FBOs, eliminating blurriness and heavy mobile shader/TBT cost.
+      const updateVectorLayout = () => {
+        const rect = root.getBoundingClientRect();
+        const w = rect.width || window.innerWidth;
+        const h = rect.height || window.innerHeight;
+        if (w < 2 || h < 2) return;
+        const { size, center } = headline(w, h, centerRatio, sizeScale);
+        let finalSize = size;
+        const resolvedFont = fontFamily || getComputedStyle(root).fontFamily || "'Allura', cursive";
+        const applyFont = (sz: number) => {
+          probe.font = `${fontWeight} ${sz}px ${resolvedFont}`;
+          if ("letterSpacing" in probe) {
+            (probe as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${-Math.max(1, Math.round(sz * 0.016))}px`;
+          }
+        };
+        const measureVisualWidth = (str: string) => {
+          const m = probe.measureText(str);
+          const boxW = (m.actualBoundingBoxLeft ?? 0) + (m.actualBoundingBoxRight ?? 0);
+          return Math.max(m.width, boxW);
+        };
+        applyFont(finalSize);
+        let measured = measureVisualWidth(text);
+        const maxAvailable = w * 0.84;
+        if (measured > maxAvailable && measured > 0) {
+          finalSize = Math.max(32, Math.floor(finalSize * (maxAvailable / measured)));
+          applyFont(finalSize);
+          measured = measureVisualWidth(text);
+        }
+        const fullAdvance = probe.measureText(text).width;
+        const textStartX = w / 2 - fullAdvance / 2;
+        const firstCharMetrics = probe.measureText(text[0] ?? "S");
+        const sTopY = center - (firstCharMetrics.actualBoundingBoxAscent || finalSize * 0.38);
+        const crownSize = Math.max(22, finalSize * 0.36);
+        setCrown({
+          x: textStartX + firstCharMetrics.width * 0.60,
+          y: sTopY - crownSize * 0.26,
+          size: crownSize,
+        });
+        setVectorLayout({ size: finalSize, center, measured });
+        setContentTop(center + size * 0.62);
+      };
+
+      setFailed(true);
+      updateVectorLayout();
+      const targetFont = `${fontWeight || 400} 48px ${fontFamily || "'Allura', cursive"}`;
+      if (document.fonts && !document.fonts.check(targetFont)) {
+        document.fonts.load(targetFont).then(updateVectorLayout).catch(() => {});
+      }
+      const ro = new ResizeObserver(updateVectorLayout);
+      ro.observe(root);
+      return () => ro.disconnect();
+    }
+
+    const gl = canvas.getContext("webgl2", {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      preserveDrawingBuffer: false,
+    });
     const fluid = gl ? createFluid(gl) : null;
     if (!fluid) {
       setFailed(true);
@@ -1516,6 +1578,52 @@ export default function InkBackground({
         </div>
       )}
       {failed ? (
+        vectorLayout ? (
+          <div
+            className="pointer-events-none absolute inset-x-0 flex flex-col items-center select-none animate-signature-reveal motion-reduce:animate-none"
+            style={{
+              top: `${vectorLayout.center}px`,
+              transform: `translateY(-50%) translateX(${offsetX ?? 0}px)`,
+            }}
+          >
+            <h1
+              className="text-[#0c0d12] dark:text-white text-center whitespace-nowrap select-none leading-none transition-colors duration-500"
+              style={{
+                fontFamily: fontFamily || "'Allura', cursive",
+                fontWeight: fontWeight || 400,
+                fontSize: `${vectorLayout.size}px`,
+                letterSpacing: `${-Math.max(1, Math.round(vectorLayout.size * 0.016))}px`,
+              }}
+            >
+              {text}
+            </h1>
+            <svg
+              aria-hidden="true"
+              viewBox={`0 0 ${Math.max(100, Math.round(vectorLayout.measured * 0.84))} ${Math.max(16, Math.round(vectorLayout.size * 0.16))}`}
+              className="text-[#0c0d12] dark:text-white transition-colors duration-500 overflow-visible"
+              style={{
+                width: `${Math.max(100, Math.round(vectorLayout.measured * 0.84))}px`,
+                height: `${Math.max(16, Math.round(vectorLayout.size * 0.16))}px`,
+                marginTop: `${-Math.round(vectorLayout.size * 0.05)}px`,
+              }}
+            >
+              {(() => {
+                const w = Math.max(100, Math.round(vectorLayout.measured * 0.84));
+                const baseY = Math.max(12, Math.round(vectorLayout.size * 0.12));
+                const arch = vectorLayout.size * 0.095;
+                const thick = Math.max(2, vectorLayout.size * 0.032);
+                const mid = w / 2;
+                const ctrlY = baseY - arch;
+                return (
+                  <path
+                    d={`M 0 ${baseY} Q ${mid} ${ctrlY - thick * 0.55} ${w} ${baseY - arch * 0.1} Q ${mid} ${ctrlY + thick * 0.45} 0 ${baseY} Z`}
+                    fill="currentColor"
+                  />
+                );
+              })()}
+            </svg>
+          </div>
+        ) : (
         <div
           className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
           style={{
@@ -1552,6 +1660,7 @@ export default function InkBackground({
             </h1>
           )}
         </div>
+        )
       ) : (
         <h1 className="sr-only">{text}</h1>
       )}

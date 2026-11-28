@@ -437,3 +437,18 @@
 .animate-wave-flow {
   animation: wave-flow 1.6s linear infinite;
 }
+
+@keyframes signature-reveal {
+  0% {
+    clip-path: inset(-20% 100% -20% 0);
+    opacity: 0.4;
+  }
+  100% {
+    clip-path: inset(-20% 0 -20% 0);
+    opacity: 1;
+  }
+}
+
+.animate-signature-reveal {
+  animation: signature-reveal 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
