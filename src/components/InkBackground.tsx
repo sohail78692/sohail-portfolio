@@ -43,9 +43,9 @@ export interface InkBackgroundProps {
 // The velocity field is solved on a grid this many cells on its short side;
 // the ink is drawn on a finer one.
 const isMobileViewport = typeof window !== "undefined" && window.innerWidth < 768;
-const SIM = isMobileViewport ? 28 : 96;
-const DYE = isMobileViewport ? 192 : 512;
-const PRESSURE_ITERATIONS = isMobileViewport ? 2 : 10;
+const SIM = isMobileViewport ? 48 : 64;
+const DYE = isMobileViewport ? 448 : 512;
+const PRESSURE_ITERATIONS = isMobileViewport ? 3 : 4;
 // How fast stirred ink fades away, and how fast velocity calms down.
 const DYE_FADE = 0.35;
 const VELOCITY_FADE = 1.2;
@@ -321,6 +321,7 @@ interface Fluid {
   step: (dt: number, gather: number, reveal?: number, crown?: CrownMotion) => void;
   stepIdle: (gather: number, reveal?: number, crown?: CrownMotion) => void;
   draw: () => void;
+  warmup: () => boolean;
   destroy: () => void;
 }
 
@@ -705,6 +706,20 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       if (p.uniforms.accent != null) gl.uniform3fv(p.uniforms.accent, accentColor);
       blit(null, canvasW, canvasH);
     },
+    warmup() {
+      if (destroyed || gl.isContextLost()) return true;
+      for (const name of Object.keys(SHADERS) as ProgramName[]) {
+        if (!programs[name]) {
+          getProgram(name);
+          return false;
+        }
+      }
+      if (!velocity || !pressure || !divergence || !curl) {
+        ensureSimTargets();
+        return false;
+      }
+      return true;
+    },
     destroy() {
       if (destroyed) return;
       destroyed = true;
@@ -1047,11 +1062,6 @@ export default function InkBackground({
   const paperRef = useRef<HTMLSpanElement>(null);
   const inkRef = useRef<HTMLSpanElement>(null);
   const [failed, setFailed] = useState(false);
-  const [vectorLayout, setVectorLayout] = useState<{
-    size: number;
-    center: number;
-    measured: number;
-  } | null>(null);
   const [contentTop, setContentTop] = useState<number | null>(null);
   const [crown, setCrown] = useState<CrownLayout | null>(null);
 
@@ -1063,62 +1073,6 @@ export default function InkBackground({
       .getContext("2d", { willReadFrequently: true });
     if (!(root && canvas && probe)) {
       return;
-    }
-
-    const isMobile = (root.getBoundingClientRect().width || window.innerWidth) < 768;
-    if (isMobile) {
-      // On mobile viewports, render crisp Retina-sharp vector typography + SVG crown & swoosh
-      // instead of low-res WebGL FBOs, eliminating blurriness and heavy mobile shader/TBT cost.
-      const updateVectorLayout = () => {
-        const rect = root.getBoundingClientRect();
-        const w = rect.width || window.innerWidth;
-        const h = rect.height || window.innerHeight;
-        if (w < 2 || h < 2) return;
-        const { size, center } = headline(w, h, centerRatio, sizeScale);
-        let finalSize = size;
-        const resolvedFont = fontFamily || getComputedStyle(root).fontFamily || "'Allura', cursive";
-        const applyFont = (sz: number) => {
-          probe.font = `${fontWeight} ${sz}px ${resolvedFont}`;
-          if ("letterSpacing" in probe) {
-            (probe as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${-Math.max(1, Math.round(sz * 0.016))}px`;
-          }
-        };
-        const measureVisualWidth = (str: string) => {
-          const m = probe.measureText(str);
-          const boxW = (m.actualBoundingBoxLeft ?? 0) + (m.actualBoundingBoxRight ?? 0);
-          return Math.max(m.width, boxW);
-        };
-        applyFont(finalSize);
-        let measured = measureVisualWidth(text);
-        const maxAvailable = w * 0.84;
-        if (measured > maxAvailable && measured > 0) {
-          finalSize = Math.max(32, Math.floor(finalSize * (maxAvailable / measured)));
-          applyFont(finalSize);
-          measured = measureVisualWidth(text);
-        }
-        const fullAdvance = probe.measureText(text).width;
-        const textStartX = w / 2 - fullAdvance / 2;
-        const firstCharMetrics = probe.measureText(text[0] ?? "S");
-        const sTopY = center - (firstCharMetrics.actualBoundingBoxAscent || finalSize * 0.38);
-        const crownSize = Math.max(22, finalSize * 0.36);
-        setCrown({
-          x: textStartX + firstCharMetrics.width * 0.60,
-          y: sTopY - crownSize * 0.26,
-          size: crownSize,
-        });
-        setVectorLayout({ size: finalSize, center, measured });
-        setContentTop(center + size * 0.62);
-      };
-
-      setFailed(true);
-      updateVectorLayout();
-      const targetFont = `${fontWeight || 400} 48px ${fontFamily || "'Allura', cursive"}`;
-      if (document.fonts && !document.fonts.check(targetFont)) {
-        document.fonts.load(targetFont).then(updateVectorLayout).catch(() => {});
-      }
-      const ro = new ResizeObserver(updateVectorLayout);
-      ro.observe(root);
-      return () => ro.disconnect();
     }
 
     const gl = canvas.getContext("webgl2", {
@@ -1188,7 +1142,7 @@ export default function InkBackground({
       if (width < 2 || height < 2) {
         return;
       }
-      const dpr = Math.min(window.devicePixelRatio || 1, width < 768 ? 1 : 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, width < 768 ? 1.75 : 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       fluid.resize(canvas.width, canvas.height);
@@ -1312,6 +1266,25 @@ export default function InkBackground({
       lastIdleDraw = now;
 
       const frameStart = performance.now();
+      if (pendingSplat) {
+        const { fromX, fromY, toX, toY, dx, dy, down } = pendingSplat;
+        pendingSplat = null;
+        const dist = Math.hypot(dx, dy);
+        const steps = Math.min(4, Math.max(1, Math.ceil(dist / 0.035)));
+        const vx = Math.max(-720, Math.min(720, (dx / steps) * STIR_FORCE));
+        const vy = Math.max(-720, Math.min(720, (dy / steps) * STIR_FORCE));
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          fluid.splat(
+            fromX + (toX - fromX) * t,
+            fromY + (toY - fromY) * t,
+            vx,
+            vy,
+            down ? [0, 0.08] : [0, 0],
+            STIR_RADIUS
+          );
+        }
+      }
       if (useFullNavierStokes) {
         fluid.step(dt, gather, reveal, crownMotion);
       } else {
@@ -1419,29 +1392,42 @@ export default function InkBackground({
       };
     };
 
-    let lastSplatTime = 0;
+    let pendingSplat: {
+      fromX: number;
+      fromY: number;
+      toX: number;
+      toY: number;
+      dx: number;
+      dy: number;
+      down: boolean;
+    } | null = null;
+
     const onMove = (event: PointerEvent) => {
       if (isDisposed) return;
-      const now = performance.now();
-      if (now - lastSplatTime < 14) return;
-      lastSplatTime = now;
-
       const p = local(event);
       if (hand.on) {
         const dx = p.x - hand.x;
         const dy = p.y - hand.y;
         if (dx || dy) {
-          // Hovering stirs the water; dragging also lays down ink.
-          fluid.splat(
-            p.x,
-            p.y,
-            dx * STIR_FORCE,
-            dy * STIR_FORCE,
-            hand.down ? [0, 0.08] : [0, 0],
-            STIR_RADIUS
-          );
+          if (pendingSplat) {
+            pendingSplat.toX = p.x;
+            pendingSplat.toY = p.y;
+            pendingSplat.dx += dx;
+            pendingSplat.dy += dy;
+            pendingSplat.down = pendingSplat.down || hand.down;
+          } else {
+            pendingSplat = {
+              fromX: hand.x,
+              fromY: hand.y,
+              toX: p.x,
+              toY: p.y,
+              dx,
+              dy,
+              down: hand.down,
+            };
+          }
           if (p.y >= 0.38) {
-            touched = now;
+            touched = performance.now();
           }
         }
       }
@@ -1485,15 +1471,32 @@ export default function InkBackground({
       hand.down = false;
     };
     if (interactive && !reduceMotion) {
-      root.addEventListener("pointermove", onMove);
-      root.addEventListener("pointerleave", onLeave);
-      root.addEventListener("pointerdown", onDown);
-      root.addEventListener("pointerup", onUp);
-      root.addEventListener("pointercancel", onUp);
+      root.addEventListener("pointermove", onMove, { passive: true });
+      root.addEventListener("pointerleave", onLeave, { passive: true });
+      root.addEventListener("pointerdown", onDown, { passive: true });
+      root.addEventListener("pointerup", onUp, { passive: true });
+      root.addEventListener("pointercancel", onUp, { passive: true });
     }
+
+    // Warm up remaining Navier-Stokes shaders + sim FBOs one at a time after initial load
+    // so the first fast cursor sweep has zero shader-compile stutter.
+    let warmupTimer = 0;
+    const scheduleWarmup = () => {
+      if (isDisposed || !interactive || reduceMotion) return;
+      warmupTimer = window.setTimeout(() => {
+        if (isDisposed) return;
+        const done = fluid.warmup();
+        if (!done) {
+          scheduleWarmup();
+        }
+      }, 90);
+    };
+    const initialWarmupTimer = window.setTimeout(scheduleWarmup, 1900);
 
     return () => {
       isDisposed = true;
+      clearTimeout(initialWarmupTimer);
+      clearTimeout(warmupTimer);
       if (raf) {
         cancelAnimationFrame(raf);
         raf = 0;
@@ -1578,52 +1581,6 @@ export default function InkBackground({
         </div>
       )}
       {failed ? (
-        vectorLayout ? (
-          <div
-            className="pointer-events-none absolute inset-x-0 flex flex-col items-center select-none animate-signature-reveal motion-reduce:animate-none"
-            style={{
-              top: `${vectorLayout.center}px`,
-              transform: `translateY(-50%) translateX(${offsetX ?? 0}px)`,
-            }}
-          >
-            <h1
-              className="text-[#0c0d12] dark:text-white text-center whitespace-nowrap select-none leading-none transition-colors duration-500"
-              style={{
-                fontFamily: fontFamily || "'Allura', cursive",
-                fontWeight: fontWeight || 400,
-                fontSize: `${vectorLayout.size}px`,
-                letterSpacing: `${-Math.max(1, Math.round(vectorLayout.size * 0.016))}px`,
-              }}
-            >
-              {text}
-            </h1>
-            <svg
-              aria-hidden="true"
-              viewBox={`0 0 ${Math.max(100, Math.round(vectorLayout.measured * 0.84))} ${Math.max(16, Math.round(vectorLayout.size * 0.16))}`}
-              className="text-[#0c0d12] dark:text-white transition-colors duration-500 overflow-visible"
-              style={{
-                width: `${Math.max(100, Math.round(vectorLayout.measured * 0.84))}px`,
-                height: `${Math.max(16, Math.round(vectorLayout.size * 0.16))}px`,
-                marginTop: `${-Math.round(vectorLayout.size * 0.05)}px`,
-              }}
-            >
-              {(() => {
-                const w = Math.max(100, Math.round(vectorLayout.measured * 0.84));
-                const baseY = Math.max(12, Math.round(vectorLayout.size * 0.12));
-                const arch = vectorLayout.size * 0.095;
-                const thick = Math.max(2, vectorLayout.size * 0.032);
-                const mid = w / 2;
-                const ctrlY = baseY - arch;
-                return (
-                  <path
-                    d={`M 0 ${baseY} Q ${mid} ${ctrlY - thick * 0.55} ${w} ${baseY - arch * 0.1} Q ${mid} ${ctrlY + thick * 0.45} 0 ${baseY} Z`}
-                    fill="currentColor"
-                  />
-                );
-              })()}
-            </svg>
-          </div>
-        ) : (
         <div
           className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
           style={{
@@ -1660,7 +1617,6 @@ export default function InkBackground({
             </h1>
           )}
         </div>
-        )
       ) : (
         <h1 className="sr-only">{text}</h1>
       )}
