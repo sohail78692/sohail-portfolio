@@ -235,28 +235,35 @@ export default function App() {
   const preloadedImgsRef = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
     let cancelled = false;
+    let restStarted = false;
+    const sizesAttr = '(max-width: 640px) 320px, 480px';
+
+    const queuePreload = (file: string) => {
+      const img = new Image();
+      img.sizes = sizesAttr;
+      img.srcset = `/mascot/560/${file} 560w, /mascot/${file} 720w`;
+      img.src = `/mascot/${file}`;
+      img.decode?.().catch(() => {});
+      preloadedImgsRef.current.push(img);
+    };
+
     const preloadCritical = () => {
       if (cancelled) return;
       for (const f of ['react_wink.webp', 'dir_center.webp']) {
-        const img = new Image();
-        img.src = `/mascot/${f}`;
-        img.decode?.().catch(() => {});
-        preloadedImgsRef.current.push(img);
+        queuePreload(f);
       }
     };
 
     const preloadRemaining = () => {
-      if (cancelled) return;
+      if (cancelled || restStarted) return;
+      restStarted = true;
       const remaining = ALL_FRAMES.filter(
         (f) => f !== 'react_happy.webp' && f !== 'react_wink.webp' && f !== 'dir_center.webp'
       );
       let idx = 0;
       const step = () => {
         if (cancelled || idx >= remaining.length) return;
-        const img = new Image();
-        img.src = `/mascot/${remaining[idx++]}`;
-        img.decode?.().catch(() => {});
-        preloadedImgsRef.current.push(img);
+        queuePreload(remaining[idx++]);
         if (idx < remaining.length) {
           window.setTimeout(step, 140);
         }
@@ -264,13 +271,29 @@ export default function App() {
       step();
     };
 
-    const criticalTimer = window.setTimeout(preloadCritical, 900);
-    const restTimer = window.setTimeout(preloadRemaining, 3500);
+    const criticalTimer = window.setTimeout(preloadCritical, 500);
+    const restTimer = window.setTimeout(preloadRemaining, 10500);
+
+    const onFirstInteraction = () => {
+      preloadRemaining();
+      cleanupListeners();
+    };
+    const cleanupListeners = () => {
+      window.removeEventListener('pointermove', onFirstInteraction);
+      window.removeEventListener('pointerdown', onFirstInteraction);
+      window.removeEventListener('keydown', onFirstInteraction);
+      window.removeEventListener('touchstart', onFirstInteraction);
+    };
+    window.addEventListener('pointermove', onFirstInteraction, { passive: true, once: true });
+    window.addEventListener('pointerdown', onFirstInteraction, { passive: true, once: true });
+    window.addEventListener('keydown', onFirstInteraction, { passive: true, once: true });
+    window.addEventListener('touchstart', onFirstInteraction, { passive: true, once: true });
 
     return () => {
       cancelled = true;
       clearTimeout(criticalTimer);
       clearTimeout(restTimer);
+      cleanupListeners();
     };
   }, []);
 
@@ -930,12 +953,14 @@ export default function App() {
           >
             <img 
               ref={imgRef}
-              src={currentFrame} 
+              src={currentFrame}
+              srcSet={`${currentFrame.replace('/mascot/', '/mascot/560/')} 560w, ${currentFrame} 720w`}
+              sizes="(max-width: 640px) 320px, 480px"
               alt="Sohail Interactive Mascot" 
-              width={900}
-              height={900}
+              width={720}
+              height={720}
               fetchPriority="high"
-              decoding="sync"
+              decoding={isIntro ? 'sync' : 'async'}
               className="relative w-full h-full object-contain object-bottom pointer-events-none select-none"
               draggable={false}
             />

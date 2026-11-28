@@ -43,9 +43,9 @@ export interface InkBackgroundProps {
 // The velocity field is solved on a grid this many cells on its short side;
 // the ink is drawn on a finer one.
 const isMobileViewport = typeof window !== "undefined" && window.innerWidth < 768;
-const SIM = isMobileViewport ? 48 : 96;
-const DYE = isMobileViewport ? 320 : 512;
-const PRESSURE_ITERATIONS = isMobileViewport ? 4 : 10;
+const SIM = isMobileViewport ? 28 : 96;
+const DYE = isMobileViewport ? 192 : 512;
+const PRESSURE_ITERATIONS = isMobileViewport ? 2 : 10;
 // How fast stirred ink fades away, and how fast velocity calms down.
 const DYE_FADE = 0.35;
 const VELOCITY_FADE = 1.2;
@@ -339,13 +339,17 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
   if (!vertex) {
     return null;
   }
-  const programs = {} as Record<ProgramName, Program>;
-  for (const name of Object.keys(SHADERS) as ProgramName[]) {
+  const programs = {} as Partial<Record<ProgramName, Program>>;
+  const getProgram = (name: ProgramName): Program | null => {
+    const existing = programs[name];
+    if (existing) return existing;
     const made = link(gl, vertex, SHADERS[name]);
-    if (!made) {
-      return null;
-    }
+    if (!made) return null;
     programs[name] = made;
+    return made;
+  };
+  if (!getProgram("gather") || !getProgram("display")) {
+    return null;
   }
 
   const quad = gl.createBuffer();
@@ -419,11 +423,11 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
     return pair;
   };
 
-  let velocity: Double;
-  let dye: Double;
-  let pressure: Double;
-  let divergence: Target;
-  let curl: Target;
+  let velocity: Double | null = null;
+  let dye: Double | null = null;
+  let pressure: Double | null = null;
+  let divergence: Target | null = null;
+  let curl: Target | null = null;
   let destroyed = false;
   let aspect = 1;
   const mask = gl.createTexture() as WebGLTexture;
@@ -471,6 +475,20 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
     }
     textures.length = 0;
     framebuffers.length = 0;
+    velocity = null;
+    pressure = null;
+    divergence = null;
+    curl = null;
+    dye = null;
+  };
+
+  const ensureSimTargets = () => {
+    if (velocity && pressure && divergence && curl) return;
+    const [sw, sh] = sizeFor(SIM);
+    velocity = double(sw, sh, gl.RG16F, gl.RG);
+    pressure = double(sw, sh, gl.R16F, gl.RED);
+    divergence = target(sw, sh, gl.R16F, gl.RED);
+    curl = target(sw, sh, gl.R16F, gl.RED);
   };
 
   const sizeFor = (short: number) =>
@@ -482,7 +500,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
   let unit = 0;
   const run = (name: ProgramName, texel: [number, number]): Program | null => {
     if (destroyed || gl.isContextLost()) return null;
-    const p = programs[name];
+    const p = getProgram(name);
     if (!p?.program || !gl.isProgram(p.program)) return null;
     // biome-ignore lint/correctness/useHookAtTopLevel: WebGL's useProgram, not a React hook.
     gl.useProgram(p.program);
@@ -521,12 +539,7 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       canvasH = h;
       aspect = w / h;
       free();
-      const [sw, sh] = sizeFor(SIM);
       const [dw, dh] = sizeFor(DYE);
-      velocity = double(sw, sh, gl.RG16F, gl.RG);
-      pressure = double(sw, sh, gl.R16F, gl.RED);
-      divergence = target(sw, sh, gl.R16F, gl.RED);
-      curl = target(sw, sh, gl.R16F, gl.RED);
       dye = double(dw, dh, gl.RGBA16F, gl.RGBA);
     },
     setMask(source) {
@@ -549,7 +562,9 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       accentColor = a;
     },
     splat(x, y, vx, vy, ink, radius) {
-      if (destroyed || !velocity?.read?.tex || !dye?.read?.tex || gl.isContextLost()) return;
+      if (destroyed || !dye?.read?.tex || gl.isContextLost()) return;
+      ensureSimTargets();
+      if (!velocity?.read?.tex) return;
       if (!gl.isTexture(velocity.read.tex) || !gl.isTexture(dye.read.tex)) return;
       const r = radius * (aspect > 1 ? aspect : 1);
       let p = run("splat", [1 / velocity.read.w, 1 / velocity.read.h]);
@@ -574,7 +589,9 @@ function createFluid(gl: WebGL2RenderingContext): Fluid | null {
       }
     },
     step(dt, gather, reveal = 1.15, crownMotion) {
-      if (destroyed || !velocity?.read || !dye?.read || gl.isContextLost()) return;
+      if (destroyed || !dye?.read || gl.isContextLost()) return;
+      ensureSimTargets();
+      if (!velocity?.read || !pressure?.read || !divergence || !curl) return;
       const sim: [number, number] = [1 / velocity.read.w, 1 / velocity.read.h];
       let p = run("curl", sim);
       if (!p) return;
@@ -1151,8 +1168,14 @@ export default function InkBackground({
             angle: 0,
           }
         : undefined;
-      fluid.step(1 / 60, reduceMotion || isPastIntro ? 1.0 : 0, reduceMotion || isPastIntro ? 1.15 : 0, baseCrownMotion);
-      fluid.draw();
+      if (reduceMotion || isPastIntro) {
+        if (width < 768 && performance.now() - touched >= 2600) {
+          fluid.stepIdle(1.0, 1.15, baseCrownMotion);
+        } else {
+          fluid.step(1 / 60, 1.0, 1.15, baseCrownMotion);
+        }
+        fluid.draw();
+      }
     };
 
     let lastIdleDraw = 0;
@@ -1213,32 +1236,42 @@ export default function InkBackground({
         };
       }
 
-      const isFluidActive = !reduceMotion && (age < 1500 || now - touched < 2600);
-      const idleInterval = width < 768 ? 50 : 33;
-      if (!isFluidActive && now - lastIdleDraw < idleInterval) {
-        if (!isDisposed && visible && !reduceMotion) {
+      const isUserStirring = now - touched < 2600;
+      const useFullNavierStokes = !reduceMotion && (isUserStirring || (width >= 768 && age < 1500));
+      const isIntroAnimating = !reduceMotion && age < 1500;
+      const isSettled = !useFullNavierStokes && !isIntroAnimating && age >= 1600;
+      const frameInterval = width < 768 ? (isIntroAnimating || isUserStirring ? 33 : 66) : (useFullNavierStokes ? 0 : 40);
+      if (frameInterval > 0 && now - lastIdleDraw < frameInterval) {
+        if (!isDisposed && visible && !reduceMotion && !isSettled) {
           raf = requestAnimationFrame(frame);
         }
         return;
       }
-      if (!isFluidActive) {
-        lastIdleDraw = now;
-      }
+      lastIdleDraw = now;
 
-      if (isFluidActive) {
+      const frameStart = performance.now();
+      if (useFullNavierStokes) {
         fluid.step(dt, gather, reveal, crownMotion);
       } else {
-        // Lightweight 1-pass gather for idle crown hover without running 16+ Navier-Stokes passes
+        // Lightweight 1-pass gather for mobile intro & settled state (avoids 12+ Navier-Stokes passes)
         fluid.stepIdle(gather, reveal, crownMotion);
       }
       fluid.draw();
-      if (!isDisposed && visible && !reduceMotion) {
+      const frameCost = performance.now() - frameStart;
+      if (frameCost > 80 && isIntroAnimating && !isUserStirring) {
+        // Software/severely throttled GPU: settle cleanly without queueing extra frames
+        born = now - 1650;
+        fluid.stepIdle(1.0, 1.18, crownMotion);
+        fluid.draw();
+        return;
+      }
+      if (!isDisposed && visible && !reduceMotion && !isSettled) {
         raf = requestAnimationFrame(frame);
       }
     };
 
     const start = () => {
-      if (isDisposed || !visible || reduceMotion) return;
+      if (isDisposed || !initialized || !visible || reduceMotion) return;
       if (!raf) {
         last = 0;
         raf = requestAnimationFrame(frame);
@@ -1246,30 +1279,35 @@ export default function InkBackground({
     };
 
     readColors();
+    let initialized = false;
 
     const initRender = () => {
-      if (isDisposed) return;
-      born = performance.now();
-      build();
-      canvas.style.opacity = "1";
-      if (!reduceMotion) {
-        start();
-      }
+      if (isDisposed || initialized) return;
+      requestAnimationFrame(() => {
+        if (isDisposed || initialized) return;
+        initialized = true;
+        born = performance.now();
+        build();
+        canvas.style.opacity = "1";
+        if (!reduceMotion) {
+          start();
+        }
+      });
     };
 
     const targetFont = `${fontWeight || 400} 48px ${fontFamily || "'Allura', cursive"}`;
     if (document.fonts && !document.fonts.check(targetFont)) {
-      // Wait for the signature font to load before first canvas draw so fallback font never flashes
+      // Wait only for the signature font (not all page fonts) before first canvas draw
       Promise.race([
-        document.fonts.load(targetFont).then(() => document.fonts.ready),
-        new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
+        document.fonts.load(targetFont),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 450)),
       ]).then(initRender);
     } else {
       initRender();
     }
 
     const resizeObserver = new ResizeObserver(() => {
-      if (isDisposed) return;
+      if (isDisposed || !initialized) return;
       const rect = root.getBoundingClientRect();
       if (
         Math.abs(rect.width - width) > 1 ||
