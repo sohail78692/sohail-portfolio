@@ -58,7 +58,23 @@ export function ContactLinks({
   const [closing, setClosing] = useState(false);
   const [hoverTrigger, setHoverTrigger] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [useTopLayout, setUseTopLayout] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    return (h >= w && w < 960) || w < 560;
+  });
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const updateLayout = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      setUseTopLayout((h >= w && w < 960) || w < 560);
+    };
+    window.addEventListener('resize', updateLayout);
+    return () => window.removeEventListener('resize', updateLayout);
+  }, []);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeTimerRef = useRef<number | null>(null);
 
@@ -172,208 +188,211 @@ export function ContactLinks({
             closing ? 'animate-callouts-exit motion-reduce:animate-none' : ''
           }`}
         >
-          {/* ============ DESKTOP (md+): 4 Arrows Radiating Left & Right From Sohail ============ */}
+          {!useTopLayout ? (
+            <>
+              {/* ============ SPLIT LAYOUT (Desktop / Landscape / Square): 4 Arrows Radiating Left & Right From Sohail ============ */}
 
-          {/* 1. Top-Left Arrow -> GitHub */}
-          <div className="hidden md:flex items-center gap-2.5 fixed right-[calc(50%+152px)] bottom-[min(270px,36vh)] pointer-events-auto">
-            <a
-              href={github.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => sounds.playTactileClick(0.45)}
-              style={{ animationDelay: '220ms' }}
-              className="group flex items-center gap-2 px-2 py-1 rounded-full transition-all duration-200 hover:-translate-x-1 animate-callout-pop motion-reduce:animate-none"
-            >
-              <GitHubLogo className="w-[18px] h-[18px] transition-transform duration-200 group-hover:scale-110" />
-              <span
-                className="text-[28px] leading-none pt-0.5"
-                style={{ fontFamily: "'Allura', cursive" }}
-              >
-                GitHub
-              </span>
-              <ArrowUpRight className="w-3.5 h-3.5 opacity-55 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-            </a>
-            <svg viewBox="0 0 74 30" fill="none" className="w-[62px] lg:w-[74px] h-auto shrink-0 opacity-85">
-              <path
-                d="M70 22 C48 20 28 12 8 11"
-                stroke="currentColor"
-                strokeWidth="1.85"
-                strokeLinecap="round"
-                style={{ animationDelay: '0ms' }}
-                className="animate-arrow-draw motion-reduce:animate-none"
-              />
-              <path
-                d="M16 5.5 L6.5 11 L15.5 17.5"
-                stroke="currentColor"
-                strokeWidth="1.85"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ animationDelay: '180ms' }}
-                className="animate-arrowhead-draw motion-reduce:animate-none"
-              />
-            </svg>
-          </div>
-
-          {/* 2. Bottom-Left Arrow -> LinkedIn */}
-          <div className="hidden md:flex items-center gap-2.5 fixed right-[calc(50%+185px)] bottom-[min(130px,18vh)] pointer-events-auto">
-            <a
-              href={linkedin.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => sounds.playTactileClick(0.45)}
-              style={{ animationDelay: '280ms' }}
-              className="group flex items-center gap-2 px-2 py-1 rounded-full transition-all duration-200 hover:-translate-x-1 animate-callout-pop motion-reduce:animate-none"
-            >
-              <LinkedInLogo className="w-[18px] h-[18px] text-[#0A66C2] dark:text-[#60a5fa] transition-transform duration-200 group-hover:scale-110" />
-              <span
-                className="text-[28px] leading-none pt-0.5"
-                style={{ fontFamily: "'Allura', cursive" }}
-              >
-                LinkedIn
-              </span>
-              <ArrowUpRight className="w-3.5 h-3.5 opacity-55 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-            </a>
-            <svg viewBox="0 0 78 30" fill="none" className="w-[64px] lg:w-[78px] h-auto shrink-0 opacity-85">
-              <path
-                d="M74 8 C52 10 30 18 8 20"
-                stroke="currentColor"
-                strokeWidth="1.85"
-                strokeLinecap="round"
-                style={{ animationDelay: '55ms' }}
-                className="animate-arrow-draw motion-reduce:animate-none"
-              />
-              <path
-                d="M16 14 L6.5 20 L16.5 25.5"
-                stroke="currentColor"
-                strokeWidth="1.85"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ animationDelay: '235ms' }}
-                className="animate-arrowhead-draw motion-reduce:animate-none"
-              />
-            </svg>
-          </div>
-
-          {/* 3. Top-Right Arrow -> X / Twitter */}
-          <div className="hidden md:flex items-center gap-2.5 fixed left-[calc(50%+152px)] bottom-[min(270px,36vh)] pointer-events-auto">
-            <svg viewBox="0 0 74 30" fill="none" className="w-[62px] lg:w-[74px] h-auto shrink-0 opacity-85">
-              <path
-                d="M4 22 C26 20 46 12 66 11"
-                stroke="currentColor"
-                strokeWidth="1.85"
-                strokeLinecap="round"
-                style={{ animationDelay: '110ms' }}
-                className="animate-arrow-draw motion-reduce:animate-none"
-              />
-              <path
-                d="M58 5.5 L67.5 11 L58.5 17.5"
-                stroke="currentColor"
-                strokeWidth="1.85"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ animationDelay: '290ms' }}
-                className="animate-arrowhead-draw motion-reduce:animate-none"
-              />
-            </svg>
-            <a
-              href={xSocial.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => sounds.playTactileClick(0.45)}
-              style={{ animationDelay: '330ms' }}
-              className="group flex items-center gap-2 px-2 py-1 rounded-full transition-all duration-200 hover:translate-x-1 animate-callout-pop motion-reduce:animate-none"
-            >
-              <XLogo className="w-[17px] h-[17px] transition-transform duration-200 group-hover:scale-110" />
-              <span
-                className="text-[28px] leading-none pt-0.5"
-                style={{ fontFamily: "'Allura', cursive" }}
-              >
-                Twitter / X
-              </span>
-              <ArrowUpRight className="w-3.5 h-3.5 opacity-55 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-            </a>
-          </div>
-
-          {/* 4. Bottom-Right Arrow -> Email (Copy + Send) */}
-          <div className="hidden md:flex items-center gap-2.5 fixed left-[calc(50%+185px)] bottom-[min(130px,18vh)] pointer-events-auto">
-            <svg viewBox="0 0 74 30" fill="none" className="w-[58px] lg:w-[74px] h-auto shrink-0 opacity-85">
-              <path
-                d="M4 8 C26 10 46 18 66 20"
-                stroke="currentColor"
-                strokeWidth="1.85"
-                strokeLinecap="round"
-                style={{ animationDelay: '165ms' }}
-                className="animate-arrow-draw motion-reduce:animate-none"
-              />
-              <path
-                d="M58 14 L67.5 20 L57.5 25.5"
-                stroke="currentColor"
-                strokeWidth="1.85"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ animationDelay: '345ms' }}
-                className="animate-arrowhead-draw motion-reduce:animate-none"
-              />
-            </svg>
-            <div
-              style={{ animationDelay: '380ms' }}
-              className="flex flex-col items-start animate-callout-pop motion-reduce:animate-none"
-            >
-              <a
-                href={`mailto:${PROFILE.email}`}
-                onClick={() => sounds.playTactileClick(0.45)}
-                className="group flex items-center gap-2 px-2 py-0.5 rounded-full transition-all duration-200 hover:translate-x-1"
-              >
-                <Mail className="w-[18px] h-[18px] transition-transform duration-200 group-hover:scale-110" strokeWidth={1.85} />
-                <span
-                  className="text-[28px] leading-none pt-0.5"
-                  style={{ fontFamily: "'Allura', cursive" }}
+              {/* 1. Top-Left Arrow -> GitHub */}
+              <div className="flex items-center gap-1.5 sm:gap-2.5 fixed right-[calc(50%+115px)] sm:right-[calc(50%+136px)] lg:right-[calc(50%+152px)] bottom-[min(230px,33vh)] lg:bottom-[min(270px,36vh)] pointer-events-auto">
+                <a
+                  href={github.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => sounds.playTactileClick(0.45)}
+                  style={{ animationDelay: '220ms' }}
+                  className="group flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-1 rounded-full transition-all duration-200 hover:-translate-x-1 animate-callout-pop motion-reduce:animate-none"
                 >
-                  Email
-                </span>
-                <ArrowUpRight className="w-3.5 h-3.5 opacity-55 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
-              </a>
-              <button
-                type="button"
-                onClick={handleCopyEmail}
-                title={`Copy ${PROFILE.email}`}
-                className={`group/copy pl-2 inline-flex items-center gap-1.5 text-[11px] tracking-wide transition-colors cursor-pointer ${
-                  copied
-                    ? 'text-emerald-600 dark:text-emerald-400 font-medium'
-                    : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-                }`}
-              >
-                <span>{copied ? 'Copied to clipboard' : PROFILE.email}</span>
-                {copied ? (
-                  <Check className="w-3 h-3 text-emerald-500 animate-check-pop" />
-                ) : (
-                  <Copy className="w-3 h-3 opacity-0 group-hover/copy:opacity-80 transition-opacity" />
-                )}
-              </button>
-            </div>
-          </div>
+                  <GitHubLogo className="w-[16px] h-[16px] lg:w-[18px] lg:h-[18px] transition-transform duration-200 group-hover:scale-110" />
+                  <span
+                    className="text-[23px] sm:text-[26px] lg:text-[28px] leading-none pt-0.5"
+                    style={{ fontFamily: "'Allura', cursive" }}
+                  >
+                    GitHub
+                  </span>
+                  <ArrowUpRight className="w-3 h-3 lg:w-3.5 lg:h-3.5 opacity-55 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                </a>
+                <svg viewBox="0 0 74 30" fill="none" className="w-[42px] sm:w-[56px] lg:w-[74px] h-auto shrink-0 opacity-85">
+                  <path
+                    d="M70 22 C48 20 28 12 8 11"
+                    stroke="currentColor"
+                    strokeWidth="1.85"
+                    strokeLinecap="round"
+                    style={{ animationDelay: '0ms' }}
+                    className="animate-arrow-draw motion-reduce:animate-none"
+                  />
+                  <path
+                    d="M16 5.5 L6.5 11 L15.5 17.5"
+                    stroke="currentColor"
+                    strokeWidth="1.85"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ animationDelay: '180ms' }}
+                    className="animate-arrowhead-draw motion-reduce:animate-none"
+                  />
+                </svg>
+              </div>
 
-          {/* ============ MOBILE (< md): Compact Arrows Fanning Up Into Open Sky ============ */}
-          <div className="md:hidden fixed inset-x-0 top-[31%] flex flex-col items-center gap-3 px-4 pointer-events-auto">
+              {/* 2. Bottom-Left Arrow -> LinkedIn */}
+              <div className="flex items-center gap-1.5 sm:gap-2.5 fixed right-[calc(50%+135px)] sm:right-[calc(50%+162px)] lg:right-[calc(50%+185px)] bottom-[min(115px,17vh)] lg:bottom-[min(130px,18vh)] pointer-events-auto">
+                <a
+                  href={linkedin.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => sounds.playTactileClick(0.45)}
+                  style={{ animationDelay: '280ms' }}
+                  className="group flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-1 rounded-full transition-all duration-200 hover:-translate-x-1 animate-callout-pop motion-reduce:animate-none"
+                >
+                  <LinkedInLogo className="w-[16px] h-[16px] lg:w-[18px] lg:h-[18px] text-[#0A66C2] dark:text-[#60a5fa] transition-transform duration-200 group-hover:scale-110" />
+                  <span
+                    className="text-[23px] sm:text-[26px] lg:text-[28px] leading-none pt-0.5"
+                    style={{ fontFamily: "'Allura', cursive" }}
+                  >
+                    LinkedIn
+                  </span>
+                  <ArrowUpRight className="w-3 h-3 lg:w-3.5 lg:h-3.5 opacity-55 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                </a>
+                <svg viewBox="0 0 78 30" fill="none" className="w-[42px] sm:w-[58px] lg:w-[78px] h-auto shrink-0 opacity-85">
+                  <path
+                    d="M74 8 C52 10 30 18 8 20"
+                    stroke="currentColor"
+                    strokeWidth="1.85"
+                    strokeLinecap="round"
+                    style={{ animationDelay: '55ms' }}
+                    className="animate-arrow-draw motion-reduce:animate-none"
+                  />
+                  <path
+                    d="M16 14 L6.5 20 L16.5 25.5"
+                    stroke="currentColor"
+                    strokeWidth="1.85"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ animationDelay: '235ms' }}
+                    className="animate-arrowhead-draw motion-reduce:animate-none"
+                  />
+                </svg>
+              </div>
+
+              {/* 3. Top-Right Arrow -> X / Twitter */}
+              <div className="flex items-center gap-1.5 sm:gap-2.5 fixed left-[calc(50%+115px)] sm:left-[calc(50%+136px)] lg:left-[calc(50%+152px)] bottom-[min(230px,33vh)] lg:bottom-[min(270px,36vh)] pointer-events-auto">
+                <svg viewBox="0 0 74 30" fill="none" className="w-[42px] sm:w-[56px] lg:w-[74px] h-auto shrink-0 opacity-85">
+                  <path
+                    d="M4 22 C26 20 46 12 66 11"
+                    stroke="currentColor"
+                    strokeWidth="1.85"
+                    strokeLinecap="round"
+                    style={{ animationDelay: '110ms' }}
+                    className="animate-arrow-draw motion-reduce:animate-none"
+                  />
+                  <path
+                    d="M58 5.5 L67.5 11 L58.5 17.5"
+                    stroke="currentColor"
+                    strokeWidth="1.85"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ animationDelay: '290ms' }}
+                    className="animate-arrowhead-draw motion-reduce:animate-none"
+                  />
+                </svg>
+                <a
+                  href={xSocial.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => sounds.playTactileClick(0.45)}
+                  style={{ animationDelay: '330ms' }}
+                  className="group flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-1 rounded-full transition-all duration-200 hover:translate-x-1 animate-callout-pop motion-reduce:animate-none"
+                >
+                  <XLogo className="w-[15px] h-[15px] lg:w-[17px] lg:h-[17px] transition-transform duration-200 group-hover:scale-110" />
+                  <span
+                    className="text-[23px] sm:text-[26px] lg:text-[28px] leading-none pt-0.5"
+                    style={{ fontFamily: "'Allura', cursive" }}
+                  >
+                    Twitter / X
+                  </span>
+                  <ArrowUpRight className="w-3 h-3 lg:w-3.5 lg:h-3.5 opacity-55 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                </a>
+              </div>
+
+              {/* 4. Bottom-Right Arrow -> Email (Copy + Send) */}
+              <div className="flex items-center gap-1.5 sm:gap-2.5 fixed left-[calc(50%+135px)] sm:left-[calc(50%+162px)] lg:left-[calc(50%+185px)] bottom-[min(115px,17vh)] lg:bottom-[min(130px,18vh)] pointer-events-auto">
+                <svg viewBox="0 0 74 30" fill="none" className="w-[42px] sm:w-[54px] lg:w-[74px] h-auto shrink-0 opacity-85">
+                  <path
+                    d="M4 8 C26 10 46 18 66 20"
+                    stroke="currentColor"
+                    strokeWidth="1.85"
+                    strokeLinecap="round"
+                    style={{ animationDelay: '165ms' }}
+                    className="animate-arrow-draw motion-reduce:animate-none"
+                  />
+                  <path
+                    d="M58 14 L67.5 20 L57.5 25.5"
+                    stroke="currentColor"
+                    strokeWidth="1.85"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ animationDelay: '345ms' }}
+                    className="animate-arrowhead-draw motion-reduce:animate-none"
+                  />
+                </svg>
+                <div
+                  style={{ animationDelay: '380ms' }}
+                  className="flex flex-col items-start animate-callout-pop motion-reduce:animate-none"
+                >
+                  <a
+                    href={`mailto:${PROFILE.email}`}
+                    onClick={() => sounds.playTactileClick(0.45)}
+                    className="group flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-0.5 rounded-full transition-all duration-200 hover:translate-x-1"
+                  >
+                    <Mail className="w-[16px] h-[16px] lg:w-[18px] lg:h-[18px] transition-transform duration-200 group-hover:scale-110" strokeWidth={1.85} />
+                    <span
+                      className="text-[23px] sm:text-[26px] lg:text-[28px] leading-none pt-0.5"
+                      style={{ fontFamily: "'Allura', cursive" }}
+                    >
+                      Email
+                    </span>
+                    <ArrowUpRight className="w-3 h-3 lg:w-3.5 lg:h-3.5 opacity-55 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleCopyEmail}
+                    title={`Copy ${PROFILE.email}`}
+                    className={`group/copy pl-1.5 sm:pl-2 inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] tracking-wide transition-colors cursor-pointer ${
+                      copied
+                        ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                        : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    <span>{copied ? 'Copied to clipboard' : PROFILE.email}</span>
+                    {copied ? (
+                      <Check className="w-3 h-3 text-emerald-500 animate-check-pop" />
+                    ) : (
+                      <Copy className="w-3 h-3 opacity-0 group-hover/copy:opacity-80 transition-opacity" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            /* ============ PORTRAIT / STACKED LAYOUT: Arrows Radiating Directly From Sohail's Head ============ */
+            <div className="fixed inset-x-0 bottom-[min(42vh,292px)] xs:bottom-[min(43vh,328px)] sm:bottom-[min(44vh,382px)] md:bottom-[min(45vh,428px)] flex flex-col items-center px-4 pointer-events-auto">
             {/* Email Callout */}
             <div
               style={{ animationDelay: '220ms' }}
-              className="flex flex-col items-center gap-0.5 animate-callout-pop motion-reduce:animate-none"
+              className="flex flex-col items-center gap-1 mb-3 animate-callout-pop motion-reduce:animate-none"
             >
               <a
                 href={`mailto:${PROFILE.email}`}
                 onClick={() => sounds.playTactileClick(0.45)}
-                className="flex items-center gap-1.5 text-[25px] leading-none"
+                className="flex items-center gap-1.5 text-[26px] leading-none hover:opacity-80 transition-opacity"
                 style={{ fontFamily: "'Allura', cursive" }}
               >
-                <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} />
+                <Mail className="w-4 h-4 shrink-0" strokeWidth={1.85} />
                 <span>Email</span>
                 <ArrowUpRight className="w-3.5 h-3.5 opacity-60" />
               </a>
               <button
                 type="button"
                 onClick={handleCopyEmail}
-                className={`inline-flex items-center gap-1 text-[11px] tracking-wide cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 text-[11px] tracking-wide cursor-pointer transition-colors ${
                   copied
                     ? 'text-emerald-600 dark:text-emerald-400 font-medium'
                     : 'text-zinc-500 dark:text-zinc-400'
@@ -383,7 +402,7 @@ export function ContactLinks({
                 {copied ? (
                   <Check className="w-3 h-3 text-emerald-500 animate-check-pop" />
                 ) : (
-                  <Copy className="w-2.5 h-2.5 opacity-60" />
+                  <Copy className="w-3 h-3 opacity-60" />
                 )}
               </button>
             </div>
@@ -391,7 +410,7 @@ export function ContactLinks({
             {/* Social Links */}
             <div
               style={{ animationDelay: '280ms' }}
-              className="flex items-center gap-4 animate-callout-pop motion-reduce:animate-none"
+              className="flex items-center justify-center gap-5 sm:gap-7 mb-1.5 animate-callout-pop motion-reduce:animate-none"
             >
               {PROFILE.socials.map((item) => (
                 <a
@@ -400,19 +419,19 @@ export function ContactLinks({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => sounds.playTactileClick(0.45)}
-                  className="flex items-center gap-1.5 text-[24px] leading-none"
+                  className="flex items-center gap-1.5 text-[24px] sm:text-[26px] leading-none hover:opacity-80 transition-opacity"
                   style={{ fontFamily: "'Allura', cursive" }}
                 >
-                  <SocialIcon id={item.id} className="w-3.5 h-3.5" />
+                  <SocialIcon id={item.id} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   <span>{item.id === 'x' ? 'Twitter' : item.label}</span>
                 </a>
               ))}
             </div>
 
-            {/* Curved Arrows Fanning Up From Sohail */}
-            <svg viewBox="0 0 180 42" fill="none" className="w-[165px] h-auto opacity-80 -mt-1">
+            {/* Curved Arrows Fanning Up Directly From Mascot's Head */}
+            <svg viewBox="0 0 240 62" fill="none" className="w-[215px] sm:w-[245px] h-auto opacity-85 pointer-events-none">
               <path
-                d="M90 38 C76 22 50 14 26 8"
+                d="M120 58 C102 34 66 20 28 10"
                 stroke="currentColor"
                 strokeWidth="1.75"
                 strokeLinecap="round"
@@ -420,7 +439,7 @@ export function ContactLinks({
                 className="animate-arrow-draw motion-reduce:animate-none"
               />
               <path
-                d="M34 4 L24 8 L31 15"
+                d="M36 6 L26 9.5 L33 17"
                 stroke="currentColor"
                 strokeWidth="1.75"
                 strokeLinecap="round"
@@ -429,7 +448,7 @@ export function ContactLinks({
                 className="animate-arrowhead-draw motion-reduce:animate-none"
               />
               <path
-                d="M90 38 L90 7"
+                d="M120 58 L120 10"
                 stroke="currentColor"
                 strokeWidth="1.75"
                 strokeLinecap="round"
@@ -437,7 +456,7 @@ export function ContactLinks({
                 className="animate-arrow-draw motion-reduce:animate-none"
               />
               <path
-                d="M84 13 L90 5 L96 13"
+                d="M114 16 L120 8 L126 16"
                 stroke="currentColor"
                 strokeWidth="1.75"
                 strokeLinecap="round"
@@ -446,7 +465,7 @@ export function ContactLinks({
                 className="animate-arrowhead-draw motion-reduce:animate-none"
               />
               <path
-                d="M90 38 C104 22 130 14 154 8"
+                d="M120 58 C138 34 174 20 212 10"
                 stroke="currentColor"
                 strokeWidth="1.75"
                 strokeLinecap="round"
@@ -454,7 +473,7 @@ export function ContactLinks({
                 className="animate-arrow-draw motion-reduce:animate-none"
               />
               <path
-                d="M146 4 L156 8 L149 15"
+                d="M204 6 L214 9.5 L207 17"
                 stroke="currentColor"
                 strokeWidth="1.75"
                 strokeLinecap="round"
@@ -464,6 +483,7 @@ export function ContactLinks({
               />
             </svg>
           </div>
+          )}
         </div>
       )}
 

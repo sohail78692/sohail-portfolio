@@ -875,7 +875,7 @@ export default function App() {
         >
 
           {/* Temporary Tap-Mascot Reaction Hint (appears at 2s, auto-hides after ~3.5s) */}
-          {showMascotHint && (
+          {showMascotHint && !isContactOpen && !isAboutOpen && (
             <div
               aria-hidden="true"
               className={`absolute -top-9 sm:-top-11 md:-top-12 left-1/2 -translate-x-1/2 z-30 pointer-events-none select-none flex flex-col items-center transition-opacity duration-450 ${
@@ -985,7 +985,10 @@ export default function App() {
         isOpen={isContactOpen}
         onOpenChange={(next) => {
           setIsContactOpen(next);
-          if (next) setIsAboutOpen(false);
+          if (next) {
+            setIsAboutOpen(false);
+            dismissMascotHint();
+          }
         }}
         onContactInterestChange={setIsContactThinking}
       />
