@@ -1,5 +1,8 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import * as THREE from 'three';
+import { COFFEE_BADGE_UV } from '../lib/lanyardCardTextures';
+import { PROFILE } from '../lib/profile';
+import { sounds } from '../lib/sounds';
 
 import './Lanyard.css';
 
@@ -822,6 +825,7 @@ const Lanyard = ({
   style
 }: LanyardProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const coffeeTooltipRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<Required<Omit<LanyardProps, 'frontImage' | 'backImage' | 'strapImage' | 'className' | 'style'>> & {
     frontImage?: string;
     backImage?: string;
@@ -983,7 +987,7 @@ const Lanyard = ({
     let alive = true;
     let placed = false;
     let hovering = false;
-    let press: { x: number; y: number; time: number; point: THREE.Vector3 } | null = null;
+    let press: { x: number; y: number; time: number; point: THREE.Vector3; coffee: boolean } | null = null;
     let imageToken = 0;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -1281,6 +1285,31 @@ const Lanyard = ({
       return hits[0] || null;
     };
 
+    const isCoffeeHit = (hit: THREE.Intersection | null) => {
+      if (!hit || hit.object !== backMesh || !hit.uv) return false;
+      const { x: u, y: v } = hit.uv;
+      return (
+        u >= COFFEE_BADGE_UV.uMin &&
+        u <= COFFEE_BADGE_UV.uMax &&
+        v >= COFFEE_BADGE_UV.vMin &&
+        v <= COFFEE_BADGE_UV.vMax
+      );
+    };
+
+    const setCoffeeTooltip = (visible: boolean, clientX = 0, clientY = 0) => {
+      const tip = coffeeTooltipRef.current;
+      if (!tip) return;
+      if (!visible) {
+        tip.style.opacity = '0';
+        return;
+      }
+      const rect = container.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      tip.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, calc(-100% - 14px))`;
+      tip.style.opacity = '1';
+    };
+
     const setCursor = (value: string) => {
       if (canvas.style.cursor !== value) canvas.style.cursor = value;
     };
@@ -1309,8 +1338,15 @@ const Lanyard = ({
         from: hit.point.clone(),
         target: hit.point.clone()
       };
-      press = { x: event.clientX, y: event.clientY, time: performance.now(), point: hit.point.clone() };
+      press = {
+        x: event.clientX,
+        y: event.clientY,
+        time: performance.now(),
+        point: hit.point.clone(),
+        coffee: isCoffeeHit(hit)
+      };
       canvas.setPointerCapture?.(event.pointerId);
+      setCoffeeTooltip(false);
       setCursor('grabbing');
       event.preventDefault();
       start();
@@ -1326,14 +1362,28 @@ const Lanyard = ({
         return;
       }
       if (event.pointerType === 'touch') return;
-      hovering = !!pickCard();
-      setCursor(hovering ? 'grab' : '');
+      const hit = pickCard();
+      hovering = !!hit;
+      const overCoffee = isCoffeeHit(hit);
+      setCoffeeTooltip(overCoffee, event.clientX, event.clientY);
+      setCursor(overCoffee ? 'pointer' : hovering ? 'grab' : '');
+    };
+
+    const onPointerLeave = () => {
+      setCoffeeTooltip(false);
     };
 
     const onPointerUp = (event: PointerEvent) => {
       if (!sim.grab) return;
       sim.grab = null;
-      if (press && event.type === 'pointerup' && performance.now() - press.time < 450) flip(press.point);
+      if (press && event.type === 'pointerup' && performance.now() - press.time < 450) {
+        if (press.coffee) {
+          sounds.playChimeUp(0.35);
+          window.open(PROFILE.buyMeACoffee, '_blank', 'noopener,noreferrer');
+        } else {
+          flip(press.point);
+        }
+      }
       press = null;
       canvas.releasePointerCapture?.(event.pointerId);
       setCursor(hovering && event.pointerType !== 'touch' ? 'grab' : '');
@@ -1348,6 +1398,7 @@ const Lanyard = ({
 
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerleave', onPointerLeave);
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerUp);
     canvas.addEventListener('lostpointercapture', onPointerUp);
@@ -1386,6 +1437,7 @@ const Lanyard = ({
       document.removeEventListener('visibilitychange', onVisibility);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
       canvas.removeEventListener('lostpointercapture', onPointerUp);
@@ -1399,7 +1451,17 @@ const Lanyard = ({
     };
   }, []);
 
-  return <div ref={containerRef} className={`lanyard ${className}`.trim()} style={style} />;
+  return (
+    <div ref={containerRef} className={`lanyard ${className}`.trim()} style={style}>
+      <div
+        ref={coffeeTooltipRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 z-20 rounded-full border border-white/15 bg-zinc-950/90 px-2.5 py-1 text-[11px] font-medium tracking-wide text-white/95 shadow-lg backdrop-blur-md whitespace-nowrap opacity-0 transition-opacity duration-150"
+      >
+        Buy me a coffee
+      </div>
+    </div>
+  );
 };
 
 export default Lanyard;

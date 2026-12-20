@@ -11,6 +11,7 @@ export const PROFILE = {
   location: 'India · Open to remote',
   availability: 'Available',
   email: 'sohail786akh@gmail.com',
+  buyMeACoffee: 'https://buymeacoffee.com/sohail786akh',
   bio: 'Crafting expressive web interfaces, interactive WebGL motion, and resilient full-stack applications with an obsession for speed and tactile detail.',
   stack: [
     'React',

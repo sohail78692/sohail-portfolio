@@ -3,6 +3,67 @@ import { PROFILE } from './profile';
 const CARD_W = 1024;
 const CARD_H = 1440;
 
+// Back-face Buy Me a Coffee badge bounds in canvas px + matching UV space (v=1 top, v=0 bottom)
+const COFFEE_BOX = { x: CARD_W - 80 - 80, y: CARD_H - 146, size: 80 };
+const HIT_PAD = 20;
+export const COFFEE_BADGE_UV = {
+  uMin: (COFFEE_BOX.x - HIT_PAD) / CARD_W,
+  uMax: (COFFEE_BOX.x + COFFEE_BOX.size + HIT_PAD) / CARD_W,
+  vMin: 1 - (COFFEE_BOX.y + COFFEE_BOX.size + HIT_PAD) / CARD_H,
+  vMax: 1 - (COFFEE_BOX.y - HIT_PAD) / CARD_H,
+};
+
+function drawCoffeeIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Delicate rising steam curls
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-7, -11);
+  ctx.quadraticCurveTo(-10, -15.5, -7, -20);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(2, -11);
+  ctx.quadraticCurveTo(-1, -15.5, 2, -20);
+  ctx.stroke();
+
+  // Minimal line-art rounded ceramic cup body
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(-14, -4);
+  ctx.lineTo(10, -4);
+  ctx.lineTo(10, 8);
+  ctx.quadraticCurveTo(10, 17, 1, 17);
+  ctx.lineTo(-5, 17);
+  ctx.quadraticCurveTo(-14, 17, -14, 8);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Subtle curved handle on right
+  ctx.beginPath();
+  ctx.moveTo(10, 0);
+  ctx.lineTo(14.5, 0);
+  ctx.arc(14.5, 5, 5, -Math.PI / 2, Math.PI / 2);
+  ctx.lineTo(10, 10);
+  ctx.stroke();
+
+  // Clean base saucer line
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-14, 22);
+  ctx.lineTo(11, 22);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 function drawRoundedRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -284,6 +345,16 @@ export async function generateLanyardCardTextures(): Promise<{
     bctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
     bctx.font = '500 24px Inter, system-ui, sans-serif';
     bctx.fillText('Click to flip back', 80, CARD_H - 64);
+
+    // Minimal monochrome glass Buy Me a Coffee button matching CORE STACK chips
+    const { x: bx, y: by, size: bs } = COFFEE_BOX;
+    drawRoundedRectPath(bctx, bx, by, bs, bs, bs / 2);
+    bctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    bctx.fill();
+    bctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    bctx.lineWidth = 2;
+    bctx.stroke();
+    drawCoffeeIcon(bctx, bx + bs / 2 - 1, by + bs / 2 + 1);
   }
 
   // ==========================================================
