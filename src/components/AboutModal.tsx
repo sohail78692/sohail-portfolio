@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react';
 import { User, X, ArrowUpRight, Check, Mail, FileText } from 'lucide-react';
 import { generateLanyardCardTextures } from '../lib/lanyardCardTextures';
 import { PROFILE } from '../lib/profile';
@@ -10,12 +10,15 @@ interface AboutModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onAboutInterestChange?: (active: boolean) => void;
+  /** Extra pills rendered right beside the About button (e.g. Work). */
+  children?: ReactNode;
 }
 
 export function AboutModal({
   isOpen,
   onOpenChange,
   onAboutInterestChange,
+  children,
 }: AboutModalProps) {
   const [textures, setTextures] = useState<{
     frontImage: string;
@@ -109,7 +112,6 @@ export function AboutModal({
   }, []);
 
   const toggleOpen = () => {
-    sounds.unlock();
     sounds.playTactileClick(0.45);
     sounds.playCardWhoosh(!isOpen, 0.2);
     onOpenChange(!isOpen);
@@ -123,12 +125,13 @@ export function AboutModal({
     }
     try {
       await navigator.clipboard.writeText(PROFILE.email);
+      // Only claim "Email copied" when the copy actually succeeded
+      setRequested(true);
+      if (requestTimerRef.current) window.clearTimeout(requestTimerRef.current);
+      requestTimerRef.current = window.setTimeout(() => setRequested(false), 3200);
     } catch {
       // Clipboard may be unavailable; mailto still opens
     }
-    setRequested(true);
-    if (requestTimerRef.current) window.clearTimeout(requestTimerRef.current);
-    requestTimerRef.current = window.setTimeout(() => setRequested(false), 3200);
     window.location.href = `mailto:${PROFILE.email}?subject=Resume%20Request%20%E2%80%94%20Sohail%20Akhtar`;
   };
 
@@ -190,17 +193,17 @@ export function AboutModal({
       {/* Bottom-Left Trigger & Resume Action (stacked on mobile so Get in touch never overlaps) */}
       <div
         className="fixed bottom-5 left-5 sm:bottom-8 sm:left-8 z-40 flex flex-col-reverse items-start sm:flex-row sm:items-center gap-2"
-        onMouseEnter={() => {
-          setIsHoveringTrigger(true);
-          warmLanyard();
-        }}
-        onMouseLeave={() => setIsHoveringTrigger(false)}
       >
         <button
           ref={triggerRef}
           type="button"
           onPointerDown={warmLanyard}
           onFocus={warmLanyard}
+          onMouseEnter={() => {
+            setIsHoveringTrigger(true);
+            warmLanyard();
+          }}
+          onMouseLeave={() => setIsHoveringTrigger(false)}
           onClick={toggleOpen}
           aria-expanded={isOpen}
           aria-label={isOpen ? 'Close about and resume' : 'Open about and resume'}
@@ -222,6 +225,8 @@ export function AboutModal({
           <span>{isOpen ? 'Close' : 'About'}</span>
           {isOpen && <X className="w-3.5 h-3.5 opacity-80" strokeWidth={2} />}
         </button>
+
+        {children}
 
         {isOpen && (
           <button

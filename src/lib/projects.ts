@@ -1,0 +1,82 @@
+export interface Project {
+  id: string;
+  title: string;
+  /** One short line shown under the title. */
+  tagline: string;
+  /** Two or three sentences: what it is, what you did, what's interesting. */
+  description: string;
+  year: string;
+  /** Your role, e.g. "Solo build", "Frontend lead". */
+  role?: string;
+  tags: string[];
+  links: {
+    /** Live site URL. Without one, the "Live" button shows as unavailable. */
+    live?: string;
+    /** Repository URL. Without one, the "GitHub" button shows as unavailable. */
+    code?: string;
+  };
+  /**
+   * Screenshot in /public/projects/, e.g. '/projects/my-app.jpg'.
+   * A 16:10 capture of the top of the site works best (1280×800).
+   * Without one, the frame shows the title on a blank frame.
+   */
+  image?: string;
+  /** Featured projects come first on the reel (in the order listed). */
+  featured?: boolean;
+  /** Marks a placeholder entry. */
+  draft?: boolean;
+}
+
+// To add a project: put a screenshot in /public/projects/ and add an entry here.
+const PUBLISHED: Project[] = [
+  {
+    id: 'qylora',
+    title: 'Qylora',
+    tagline: 'A living Dynamic Island for the top of Windows 10 and 11.',
+    description:
+      'Synced lyrics, offline AI, a text grabber, clipboard pins, weather and timers, all in one frosted pill at the top of the screen. Free, open source and zero telemetry.',
+    year: '2026',
+    tags: ['Windows', 'Desktop app'],
+    links: {
+      live: 'https://qylora.pages.dev/',
+      code: 'https://github.com/sohail78692/Qylora-releases',
+    },
+    image: '/projects/qylora.jpg',
+    featured: true,
+  },
+  {
+    id: 'luminub',
+    title: 'Luminub',
+    tagline: 'A tiny desktop pet whose face shows how your battery is doing.',
+    description:
+      'A glowing buddy for the corner of your Windows or Mac screen: cozy when charging, sleepy when low. Free, native and fully offline.',
+    year: '2026',
+    tags: ['Windows', 'macOS', 'Desktop app'],
+    links: {
+      live: 'https://luminub.pages.dev/',
+      code: 'https://github.com/sohail78692/luminub-releases',
+    },
+    image: '/projects/luminub.jpg',
+    featured: true,
+  },
+  {
+    id: 'portfolio',
+    title: 'Interactive Portfolio',
+    tagline: 'A single-screen portfolio with a mascot that watches you back.',
+    description:
+      'Hand-illustrated mascot with nine gaze angles, WebGL fluid ink typography, a pull-cord lamp theme switch and a physics-driven 3D lanyard card.',
+    year: '2026',
+    role: 'Design & build',
+    tags: ['React', 'TypeScript', 'Three.js', 'WebGL', 'Tailwind'],
+    links: {
+      live: '/', // this site itself
+      code: 'https://github.com/sohail78692/sohail-portfolio',
+    },
+    image: '/projects/portfolio.jpg',
+  },
+];
+
+/** Featured first (in listed order), then the rest. */
+export const VISIBLE_PROJECTS: Project[] = [...PUBLISHED].sort(
+  (a, b) => Number(!!b.featured) - Number(!!a.featured)
+);

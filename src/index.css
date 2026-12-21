@@ -452,3 +452,94 @@
 .animate-signature-reveal {
   animation: signature-reveal 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* Work showcase: crate + detail card slide out from behind the mascot */
+@keyframes emerge-left {
+  0% { opacity: 0; transform: translateX(calc(50vw - 50% - var(--edge, 0px))) scale(0.55); }
+  30% { opacity: 1; }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes emerge-right {
+  0% { opacity: 0; transform: translateX(calc(-50vw + 50% + var(--edge, 0px))) scale(0.55); }
+  30% { opacity: 1; }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes emerge-up {
+  0% { opacity: 0; transform: translateY(45%) scale(0.7); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-emerge-left { animation: emerge-left 0.62s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-emerge-right { animation: emerge-right 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both; }
+.animate-emerge-up { animation: emerge-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-retreat-left { animation: emerge-left 0.3s cubic-bezier(0.5, 0, 0.75, 0) reverse both; }
+.animate-retreat-right { animation: emerge-right 0.3s cubic-bezier(0.5, 0, 0.75, 0) reverse both; }
+.animate-retreat-up { animation: emerge-up 0.26s cubic-bezier(0.5, 0, 0.75, 0) reverse both; }
+
+@keyframes print-in {
+  0% { opacity: 0; transform: translateY(14px) rotate(-6deg) scale(0.94); }
+  100% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+}
+
+.animate-print-in { animation: print-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes detail-swap {
+  0% { opacity: 0; transform: translateY(8px); filter: blur(3px); }
+  100% { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+
+.animate-detail-swap { animation: detail-swap 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Hand-drawn ink marks (grease-pencil circle, title underline). Paths use pathLength="1". */
+@keyframes ink-draw {
+  0% { stroke-dashoffset: 1; opacity: 0.2; }
+  100% { stroke-dashoffset: 0; opacity: 1; }
+}
+
+.animate-ink-draw {
+  stroke-dasharray: 1;
+  animation: ink-draw 0.55s cubic-bezier(0.65, 0, 0.35, 1) 0.08s both;
+}
+
+/* Work pill status light: a soft breathing glow with a quick blink every few seconds */
+@keyframes dot-blink {
+  0%, 86%, 100% { opacity: 1; transform: scale(1); }
+  90% { opacity: 0.15; transform: scale(0.7); }
+  94% { opacity: 1; transform: scale(1.1); }
+}
+
+@keyframes dot-glow {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+.animate-dot-blink { animation: dot-blink 3.2s ease-in-out infinite; }
+.animate-dot-glow { animation: dot-glow 2.4s ease-in-out infinite; }
+
+/* Respect reduced-motion for decorative mascot / hint animations */
+@media (prefers-reduced-motion: reduce) {
+  .animate-entrance,
+  .animate-squish,
+  .animate-float,
+  .animate-fade-in,
+  .animate-lamp-hint,
+  .animate-arrow-nudge,
+  .animate-arrow-bob,
+  .animate-pill-enter,
+  .animate-emerge-left,
+  .animate-emerge-right,
+  .animate-emerge-up,
+  .animate-print-in,
+  .animate-detail-swap,
+  .animate-ink-draw {
+    animation: none !important;
+  }
+  .animate-retreat-left,
+  .animate-retreat-right,
+  .animate-retreat-up {
+    animation: none !important;
+    opacity: 0;
+  }
+}
