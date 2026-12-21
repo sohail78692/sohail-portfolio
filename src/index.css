@@ -503,6 +503,21 @@
   animation: ink-draw 0.55s cubic-bezier(0.65, 0, 0.35, 1) 0.08s both;
 }
 
+/* Work pill status light: a soft breathing glow with a quick blink every few seconds */
+@keyframes dot-blink {
+  0%, 86%, 100% { opacity: 1; transform: scale(1); }
+  90% { opacity: 0.15; transform: scale(0.7); }
+  94% { opacity: 1; transform: scale(1.1); }
+}
+
+@keyframes dot-glow {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+.animate-dot-blink { animation: dot-blink 3.2s ease-in-out infinite; }
+.animate-dot-glow { animation: dot-glow 2.4s ease-in-out infinite; }
+
 /* Respect reduced-motion for decorative mascot / hint animations */
 @media (prefers-reduced-motion: reduce) {
   .animate-entrance,

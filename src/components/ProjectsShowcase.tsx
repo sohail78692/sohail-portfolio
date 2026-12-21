@@ -441,9 +441,10 @@ export const WorkButton = forwardRef<
       <Briefcase className="w-3.5 h-3.5 opacity-70" strokeWidth={1.8} />
       <span>Work</span>
       {showDot && !isOpen && (
-        <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-60 motion-reduce:animate-none" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.9)]" />
+        // little status light: soft green glow that blinks now and then
+        <span aria-hidden="true" className="relative -mr-0.5 ml-0.5 flex h-[7px] w-[7px]">
+          <span className="absolute -inset-[3px] rounded-full bg-emerald-400/25 blur-[2px] animate-dot-glow motion-reduce:animate-none" />
+          <span className="relative h-[7px] w-[7px] rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)] animate-dot-blink motion-reduce:animate-none" />
         </span>
       )}
     </button>
