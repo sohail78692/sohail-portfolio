@@ -3,6 +3,7 @@ import InkBackground from './components/InkBackground';
 import { PullCordLamp } from './components/ui/pull-cord-lamp';
 import { ContactLinks } from './components/ContactLinks';
 import { AboutModal } from './components/AboutModal';
+import { ProjectsShowcase, WorkButton, type ProjectsInterest } from './components/ProjectsShowcase';
 import { sounds } from './lib/sounds';
 
 const REACTION_FRAMES = [
@@ -33,6 +34,11 @@ export default function App() {
   const [isAboutHappy, setIsAboutHappy] = useState(false);
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
+  const [isProjectsOpen, setIsProjectsOpen] = useState(false);
+  const [projectsInterest, setProjectsInterest] = useState<ProjectsInterest>(null);
+  const [workHover, setWorkHover] = useState(false);
+  const [workSeen, setWorkSeen] = useState(false);
+  const workTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => !sounds.isMuted());
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     if (typeof window !== 'undefined') {
@@ -48,6 +54,7 @@ export default function App() {
   const isIntroRef = useRef(true);
   const isContactThinkingRef = useRef(false);
   const isAboutHappyRef = useRef(false);
+  const projectsInterestRef = useRef<ProjectsInterest>(null);
   const introTimeoutsRef = useRef<number[]>([]);
   const lampTimeoutsRef = useRef<number[]>([]);
   const soundTimeoutsRef = useRef<number[]>([]);
@@ -73,6 +80,18 @@ export default function App() {
   const setReacting = useCallback((value: boolean) => {
     isReactingRef.current = value;
     setIsReacting(value);
+  }, []);
+
+  // Frame to settle on when no reaction is playing: UI "interest" beats pointer gaze
+  const hasInterest = () =>
+    isContactThinkingRef.current || isAboutHappyRef.current || projectsInterestRef.current !== null;
+  const restingFrame = useCallback(() => {
+    if (isContactThinkingRef.current) return '/mascot/react_thinking.webp';
+    // Work open on phones: the panels sit above him, so he looks up at them
+    if (projectsInterestRef.current === 'up') return '/mascot/dir_top_center.webp';
+    if (projectsInterestRef.current === 'hover') return '/mascot/react_shades.webp';
+    if (isAboutHappyRef.current) return '/mascot/react_happy.webp';
+    return lastDirectionRef.current;
   }, []);
 
   // Synchronize dark/light theme class on document.documentElement
@@ -196,12 +215,12 @@ export default function App() {
       switchFrame(next === 'light' ? '/mascot/react_wink.webp' : '/mascot/react_blink.webp');
       const t2 = window.setTimeout(() => {
         setReacting(false);
-        switchFrame(lastDirectionRef.current);
+        switchFrame(restingFrame());
       }, next === 'light' ? 950 : 700);
       lampTimeoutsRef.current.push(t2);
     }, 160);
     lampTimeoutsRef.current.push(t1);
-  }, [dismissLampHint, setReacting, switchFrame]);
+  }, [dismissLampHint, restingFrame, setReacting, switchFrame]);
 
   // Entrance animation on mount / page reload - Snappy, choreographed 1.55s sequence
   useEffect(() => {
@@ -302,20 +321,15 @@ export default function App() {
   useEffect(() => {
     isContactThinkingRef.current = isContactThinking;
     isAboutHappyRef.current = isAboutHappy;
+    projectsInterestRef.current = projectsInterest ?? (workHover ? 'hover' : null);
     if (isIntroRef.current || isReacting) return;
-    if (isContactThinking) {
-      switchFrame('/mascot/react_thinking.webp');
-    } else if (isAboutHappy) {
-      switchFrame('/mascot/react_happy.webp');
-    } else {
-      switchFrame(lastDirectionRef.current);
-    }
-  }, [isContactThinking, isAboutHappy, isReacting, switchFrame]);
+    switchFrame(restingFrame());
+  }, [isContactThinking, isAboutHappy, projectsInterest, workHover, isReacting, restingFrame, switchFrame]);
 
   // Natural Blinking Loop (fresh random gap each blink; reads refs so it never restarts)
   useEffect(() => {
     const isBusy = () =>
-      isReactingRef.current || isIntroRef.current || isContactThinkingRef.current || isAboutHappyRef.current;
+      isReactingRef.current || isIntroRef.current || hasInterest();
     let blinkTimer = 0;
     let openTimer = 0;
 
@@ -439,15 +453,9 @@ export default function App() {
       pokeTimeoutRef.current = null;
       setIsPoked(false);
       setReacting(false);
-      switchFrame(
-        isContactThinkingRef.current
-          ? '/mascot/react_thinking.webp'
-          : isAboutHappyRef.current
-            ? '/mascot/react_happy.webp'
-            : lastDirectionRef.current
-      );
+      switchFrame(restingFrame());
     }, 900);
-  }, [setReacting, switchFrame, dismissMascotHint]);
+  }, [restingFrame, setReacting, switchFrame, dismissMascotHint]);
 
   // Real-Time 9-Direction Pointer Tracking + Smooth GPU Spring Follow
   useEffect(() => {
@@ -523,7 +531,7 @@ export default function App() {
       const fullPath = `/mascot/${frameName}`;
       if (lastDirectionRef.current !== fullPath) {
         lastDirectionRef.current = fullPath;
-        if (!isContactThinkingRef.current && !isAboutHappyRef.current) {
+        if (!hasInterest()) {
           switchFrame(fullPath);
         }
       }
@@ -571,18 +579,12 @@ export default function App() {
       switchFrame(next ? '/mascot/react_laugh.webp' : '/mascot/react_surprised.webp');
       const t2 = window.setTimeout(() => {
         setReacting(false);
-        switchFrame(
-          isContactThinkingRef.current
-            ? '/mascot/react_thinking.webp'
-            : isAboutHappyRef.current
-              ? '/mascot/react_happy.webp'
-              : lastDirectionRef.current
-        );
+        switchFrame(restingFrame());
       }, 900);
       soundTimeoutsRef.current.push(t2);
     }, 150);
     soundTimeoutsRef.current.push(tBounce, t1);
-  }, [setReacting, switchFrame]);
+  }, [restingFrame, setReacting, switchFrame]);
 
   // Keyboard shortcut: Alt+M toggles sound mute (modifier keeps it WCAG 2.1.4-safe for speech/AT users)
   useEffect(() => {
@@ -597,12 +599,24 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [toggleSound]);
 
+  const handleProjectsOpenChange = (next: boolean) => {
+    setIsProjectsOpen(next);
+    if (next) {
+      setWorkSeen(true);
+      dismissLampHint();
+      setIsAboutOpen(false);
+      setIsContactOpen(false);
+      dismissMascotHint();
+    }
+  };
+
   return (
     <main className="fixed inset-0 h-[100dvh] w-[100dvw] overflow-hidden bg-[#f8f9fb] dark:bg-[#07080c] flex flex-col justify-end items-center select-none touch-none font-sans cursor-default transition-colors duration-500">
 
       {/* Tactile Miniature Vinyl Turntable Sound Toggle (physical sibling to top-right Lamp) */}
       <button
         type="button"
+        data-work-keep=""
         onClick={toggleSound}
         aria-pressed={!soundEnabled}
         aria-label={soundEnabled ? 'Mute sound effects' : 'Unmute sound effects'}
@@ -788,6 +802,7 @@ export default function App() {
 
       {/* 21st.dev / TactileUI Pull-Cord Pendant Lamp Theme Toggle */}
       <div
+        data-work-keep=""
         onPointerDownCapture={dismissLampHint}
         className="fixed top-0 right-1 sm:right-2 md:right-2.5 lg:right-6 xl:right-10 z-40 pointer-events-auto select-none drop-shadow-md overflow-visible"
       >
@@ -926,6 +941,7 @@ export default function App() {
             role="button"
             tabIndex={0}
             aria-label="Poke Sohail for a reaction"
+            data-work-keep=""
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
@@ -981,15 +997,44 @@ export default function App() {
 
       </div>
 
+      {/* Work: record crate (left) + project card (right), sliding out from behind the mascot */}
+      <ProjectsShowcase
+        isOpen={isProjectsOpen}
+        onOpenChange={handleProjectsOpenChange}
+        onInterestChange={setProjectsInterest}
+        triggerRef={workTriggerRef}
+      />
+
       {/* About + Resume Callouts (Bottom-Left Trigger + Radiating Arrows) */}
       <AboutModal
         isOpen={isAboutOpen}
         onOpenChange={(next) => {
           setIsAboutOpen(next);
-          if (next) setIsContactOpen(false);
+          if (next) {
+            setIsContactOpen(false);
+            setIsProjectsOpen(false);
+          }
         }}
         onAboutInterestChange={setIsAboutHappy}
-      />
+      >
+        <WorkButton
+          ref={workTriggerRef}
+          isOpen={isProjectsOpen}
+          showDot={!workSeen}
+          onHoverChange={setWorkHover}
+          onToggle={() => {
+            sounds.unlock();
+            if (!isProjectsOpen) {
+              sounds.playMascotPop(0.55);
+              sounds.playCardWhoosh(true, 0.18);
+            } else {
+              sounds.playTactileClick(0.35);
+              sounds.playCardWhoosh(false, 0.16);
+            }
+            handleProjectsOpenChange(!isProjectsOpen);
+          }}
+        />
+      </AboutModal>
 
       {/* Minimalist Contact & Social Links (Bottom-Right Trigger + Radiating Arrows) */}
       <ContactLinks
@@ -998,6 +1043,7 @@ export default function App() {
           setIsContactOpen(next);
           if (next) {
             setIsAboutOpen(false);
+            setIsProjectsOpen(false);
             dismissMascotHint();
           }
         }}
