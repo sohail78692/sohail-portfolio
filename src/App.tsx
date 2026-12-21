@@ -804,7 +804,7 @@ export default function App() {
       <div
         data-work-keep=""
         onPointerDownCapture={dismissLampHint}
-        className="fixed top-0 right-1 sm:right-2 md:right-2.5 lg:right-6 xl:right-10 z-40 pointer-events-auto select-none drop-shadow-md overflow-visible"
+        className="fixed top-0 right-1 sm:right-2 md:right-2.5 lg:right-6 xl:right-10 z-40 pointer-events-auto select-none md:drop-shadow-md overflow-visible"
       >
         <div className="w-[50px] h-[130px] sm:w-[82px] sm:h-[155px] lg:w-[92px] lg:h-[165px] overflow-visible">
           <PullCordLamp

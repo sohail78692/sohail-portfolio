@@ -1142,7 +1142,7 @@ export default function InkBackground({
       if (width < 2 || height < 2) {
         return;
       }
-      const dpr = Math.min(window.devicePixelRatio || 1, width < 768 ? 1.75 : 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       fluid.resize(canvas.width, canvas.height);
@@ -1478,9 +1478,11 @@ export default function InkBackground({
       root.addEventListener("pointercancel", onUp, { passive: true });
     }
 
-    // Warm up remaining Navier-Stokes shaders + sim FBOs one at a time after initial load
-    // so the first fast cursor sweep has zero shader-compile stutter.
+    // Warm up the remaining Navier-Stokes shaders + sim FBOs one at a time, but only once the
+    // visitor shows intent (first move or touch). Compiling them unprompted blocked slow phones
+    // for 150-500ms per shader while nobody was even stirring.
     let warmupTimer = 0;
+    let initialWarmupTimer = 0;
     const scheduleWarmup = () => {
       if (isDisposed || !interactive || reduceMotion) return;
       warmupTimer = window.setTimeout(() => {
@@ -1491,12 +1493,25 @@ export default function InkBackground({
         }
       }, 90);
     };
-    const initialWarmupTimer = window.setTimeout(scheduleWarmup, 1900);
+    const onFirstIntent = () => {
+      window.removeEventListener("pointermove", onFirstIntent);
+      window.removeEventListener("pointerdown", onFirstIntent);
+      if (isDisposed) return;
+      // let the intro finish first
+      const wait = Math.max(0, 1900 - (performance.now() - born));
+      initialWarmupTimer = window.setTimeout(scheduleWarmup, wait);
+    };
+    if (interactive && !reduceMotion) {
+      window.addEventListener("pointermove", onFirstIntent, { passive: true });
+      window.addEventListener("pointerdown", onFirstIntent, { passive: true });
+    }
 
     return () => {
       isDisposed = true;
       clearTimeout(initialWarmupTimer);
       clearTimeout(warmupTimer);
+      window.removeEventListener("pointermove", onFirstIntent);
+      window.removeEventListener("pointerdown", onFirstIntent);
       if (raf) {
         cancelAnimationFrame(raf);
         raf = 0;
