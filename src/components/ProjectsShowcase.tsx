@@ -184,9 +184,11 @@ function Frame({
       onClick={() => onSelect(index)}
       aria-label={`${project.title}${project.featured ? ', featured' : ''}${project.draft ? ', draft' : ''}`}
       aria-current={active}
-      className={`group relative block shrink-0 cursor-pointer rounded-[2px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-4 focus-visible:ring-offset-[#0c0c0c] ${
-        small ? 'w-[136px]' : 'w-full'
-      }`}
+      // The picked frame's ink loop already marks it (and focus follows the pick), so only
+      // unpicked frames get the focus ring; otherwise the loop and a square ring double up.
+      className={`group relative block shrink-0 cursor-pointer rounded-[2px] text-left focus-visible:outline-none ${
+        active ? '' : 'focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-offset-4 focus-visible:ring-offset-[#0c0c0c]'
+      } ${small ? 'w-[136px]' : 'w-full'}`}
     >
       <span className="relative block">
         <span
