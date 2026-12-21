@@ -2,12 +2,21 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <!-- Apply saved theme before first paint so light-mode visitors don't see a dark flash -->
+    <script>
+      try {
+        if (localStorage.getItem('theme') === 'light') {
+          document.documentElement.classList.remove('dark');
+          document.documentElement.classList.add('light');
+        }
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#07080c" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#f8f9fb" media="(prefers-color-scheme: light)" />
     <meta name="description" content="Sohail Akhtar — Creative & Full-Stack Developer portfolio featuring interactive WebGL fluid typography, playful mascot interactions, and modern web engineering." />
-    <title>Sohail · Creative & Full-Stack Developer</title>
+    <title>Sohail Akhtar · Creative & Full-Stack Developer</title>
 
     <!-- Open Graph / Social Share Preview -->
     <meta property="og:type" content="website" />

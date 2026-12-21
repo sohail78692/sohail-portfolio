@@ -109,7 +109,6 @@ export function AboutModal({
   }, []);
 
   const toggleOpen = () => {
-    sounds.unlock();
     sounds.playTactileClick(0.45);
     sounds.playCardWhoosh(!isOpen, 0.2);
     onOpenChange(!isOpen);
@@ -123,12 +122,13 @@ export function AboutModal({
     }
     try {
       await navigator.clipboard.writeText(PROFILE.email);
+      // Only claim "Email copied" when the copy actually succeeded
+      setRequested(true);
+      if (requestTimerRef.current) window.clearTimeout(requestTimerRef.current);
+      requestTimerRef.current = window.setTimeout(() => setRequested(false), 3200);
     } catch {
       // Clipboard may be unavailable; mailto still opens
     }
-    setRequested(true);
-    if (requestTimerRef.current) window.clearTimeout(requestTimerRef.current);
-    requestTimerRef.current = window.setTimeout(() => setRequested(false), 3200);
     window.location.href = `mailto:${PROFILE.email}?subject=Resume%20Request%20%E2%80%94%20Sohail%20Akhtar`;
   };
 

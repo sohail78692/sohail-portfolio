@@ -27,6 +27,7 @@ class SoundEngine {
   private poolIndices: Map<string, number> = new Map();
   private isUnlocked = false;
   private isPreloaded = false;
+  private ctxFailed = false;
   private muted = false;
 
   constructor() {
@@ -69,7 +70,12 @@ class SoundEngine {
     this.preloadSound('mute', MUTE_SOUND_URI);
   }
 
-  private init() {
+  /**
+   * Create the AudioContext lazily, inside the first user gesture, so browsers
+   * don't log an autoplay-policy warning on page load.
+   */
+  private ensureContext() {
+    if (this.ctx || this.ctxFailed || typeof window === 'undefined') return;
     try {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
@@ -86,12 +92,15 @@ class SoundEngine {
       }
     } catch {
       this.ctx = null;
+      this.ctxFailed = true;
     }
+  }
 
+  private init() {
     // Defer audio buffer decoding until first user gesture (zero initial TBT cost;
     // pointerdown/touchstart/keydown capture listeners unlock & decode before click fires)
+    // unlock() creates the AudioContext first, then decodes buffers into it
     const unlockHandler = () => {
-      this.ensurePreloaded();
       this.unlock();
     };
 
@@ -136,6 +145,7 @@ class SoundEngine {
    * Synchronously resumes the AudioContext on user gesture
    */
   unlock() {
+    this.ensureContext();
     this.ensurePreloaded();
     if (this.isUnlocked && this.ctx?.state === 'running') return;
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -231,8 +241,9 @@ class SoundEngine {
    * Soft procedural air-whoosh for opening/closing the 3D lanyard or overlays
    */
   playCardWhoosh(opening = true, volume = 0.22) {
-    if (this.muted || !this.ctx) return;
+    if (this.muted) return;
     this.unlock();
+    if (!this.ctx) return;
     try {
       const ctx = this.ctx;
       const dur = opening ? 0.24 : 0.19;

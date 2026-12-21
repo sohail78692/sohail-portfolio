@@ -452,3 +452,17 @@
 .animate-signature-reveal {
   animation: signature-reveal 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* Respect reduced-motion for decorative mascot / hint animations */
+@media (prefers-reduced-motion: reduce) {
+  .animate-entrance,
+  .animate-squish,
+  .animate-float,
+  .animate-fade-in,
+  .animate-lamp-hint,
+  .animate-arrow-nudge,
+  .animate-arrow-bob,
+  .animate-pill-enter {
+    animation: none !important;
+  }
+}

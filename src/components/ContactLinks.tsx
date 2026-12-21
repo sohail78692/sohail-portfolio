@@ -77,6 +77,7 @@ export function ContactLinks({
   }, []);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     onContactInterestChange?.(open || hoverTrigger);
@@ -127,6 +128,7 @@ export function ContactLinks({
   useEffect(() => {
     return () => {
       if (closeTimerRef.current !== null) clearTimeout(closeTimerRef.current);
+      if (copiedTimerRef.current !== null) clearTimeout(copiedTimerRef.current);
     };
   }, []);
 
@@ -135,7 +137,8 @@ export function ContactLinks({
     try {
       await navigator.clipboard.writeText(PROFILE.email);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
+      if (copiedTimerRef.current !== null) clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = window.setTimeout(() => setCopied(false), 2200);
     } catch {
       window.location.href = `mailto:${PROFILE.email}`;
     }
@@ -154,7 +157,8 @@ export function ContactLinks({
         e.preventDefault();
         closeCallouts();
         triggerRef.current?.focus();
-      } else if ((e.key === 'c' || e.key === 'C') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      } else if (e.code === 'KeyC' && e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.repeat) {
+        // Alt+C (modifier keeps it WCAG 2.1.4-safe for speech/AT users)
         e.preventDefault();
         toggleOpen();
       }
@@ -496,7 +500,7 @@ export function ContactLinks({
         onPointerLeave={() => setHoverTrigger(false)}
         aria-expanded={open}
         aria-label={open ? 'Close contact links' : 'Open contact links'}
-        title={open ? 'Close (Esc)' : 'Get in touch (C)'}
+        title={open ? 'Close (Esc)' : 'Get in touch (Alt+C)'}
         className={`group fixed bottom-4 right-4 sm:bottom-7 sm:right-7 z-30 flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium tracking-wide cursor-pointer backdrop-blur-xl border transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] animate-pill-enter motion-reduce:animate-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-900/30 dark:focus-visible:ring-white/30 ${
           open
             ? 'bg-[#0c0d12] text-white border-zinc-800 shadow-[0_10px_28px_-6px_rgba(0,0,0,0.4)] dark:bg-white/95 dark:text-[#0c0d12] dark:border-white dark:shadow-[0_0_24px_-4px_rgba(255,255,255,0.35)]'
