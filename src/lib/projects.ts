@@ -75,6 +75,21 @@ const PUBLISHED: Project[] = [
     featured: true,
   },
   {
+    id: 'anime-swordsman',
+    title: 'Anime Swordsman',
+    tagline: 'A 3D anime character you can turn, light and animate.',
+    description:
+      'Nine actions with blended transitions, four light moods, and cloth and hair that move. The character, his clothes and every animation are generated from code, with no 3D model to download.',
+    year: '2026',
+    tags: ['Three.js', 'TypeScript', 'WebGL'],
+    links: {
+      live: 'https://sohail-anime3d.pages.dev/',
+      code: 'https://github.com/sohail78692/Sohail-anime3d',
+    },
+    image: '/projects/anime-swordsman.jpg',
+    featured: true,
+  },
+  {
     id: 'portfolio',
     title: 'Interactive Portfolio',
     tagline: 'A single-screen portfolio with a mascot that watches you back.',
