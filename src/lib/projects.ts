@@ -60,6 +60,21 @@ const PUBLISHED: Project[] = [
     featured: true,
   },
   {
+    id: 'mechanical-heart',
+    title: 'Mechanical Heart',
+    tagline: 'A beating steampunk heart you can explore in 3D.',
+    description:
+      'Fourteen meshing gears, pistons and pressure gauges, all running from one clock. Every part is modelled in code with Three.js, with no 3D model files to download.',
+    year: '2026',
+    tags: ['Three.js', 'WebGL', 'JavaScript'],
+    links: {
+      live: 'https://mechanical-heart.pages.dev/',
+      code: 'https://github.com/sohail78692/Mechanical-Heart',
+    },
+    image: '/projects/mechanical-heart.jpg',
+    featured: true,
+  },
+  {
     id: 'portfolio',
     title: 'Interactive Portfolio',
     tagline: 'A single-screen portfolio with a mascot that watches you back.',
