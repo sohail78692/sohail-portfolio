@@ -11,6 +11,31 @@
         }
       } catch (e) {}
     </script>
+    <!-- Just after a deploy the CDN can briefly serve the previous page, whose /assets/ files are gone.
+         Reload until the new page arrives: 5 tries over about 30s, then stop. -->
+    <script>
+      (function () {
+        var KEY = 'stale-reload', DELAYS = [1000, 2000, 4000, 8000, 15000], pending = false;
+        function recover() {
+          if (pending || navigator.onLine === false) return;
+          try {
+            var last = JSON.parse(sessionStorage.getItem(KEY)) || { n: 0, t: 0 };
+            var n = Date.now() - last.t < 120000 ? last.n : 0;
+            if (n >= DELAYS.length) return;
+            sessionStorage.setItem(KEY, JSON.stringify({ n: n + 1, t: Date.now() }));
+            pending = true;
+            setTimeout(function () { location.reload(); }, DELAYS[n]);
+          } catch (e) {} // no storage means no way to count tries, so don't risk a loop
+        }
+        // The page's own script or stylesheet failed to load (these errors don't bubble, hence capture)
+        window.addEventListener('error', function (e) {
+          var el = e.target, url = el && (el.src || el.href);
+          if (typeof url === 'string' && url.indexOf(location.origin + '/assets/') === 0) recover();
+        }, true);
+        // A part loaded later (the 3D badge) failed
+        window.addEventListener('vite:preloadError', recover);
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#07080c" media="(prefers-color-scheme: dark)" />
