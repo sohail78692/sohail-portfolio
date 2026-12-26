@@ -204,8 +204,9 @@ function Frame({
       {/* caption, written under the frame (sits below the ink loop) */}
       <span className={`flex items-baseline gap-2 ${small ? 'mt-[15px]' : 'mt-[26px]'}`}>
         <span className={`shrink-0 font-medium tabular-nums ${EDGE_INK} ${small ? 'text-[9px]' : 'text-[11px]'}`}>{index + 1}</span>
+        {/* the padding gives the script's swashes room inside the truncate clip (the d in Keyboard) */}
         <span
-          className={`min-w-0 truncate leading-none text-white/85 ${small ? 'text-[15px]' : 'text-[23px]'}`}
+          className={`-my-[0.3em] -mr-[0.35em] min-w-0 truncate py-[0.3em] pr-[0.35em] leading-none text-white/85 ${small ? 'text-[15px]' : 'text-[23px]'}`}
           style={SCRIPT}
         >
           {project.title}

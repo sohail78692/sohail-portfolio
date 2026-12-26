@@ -104,6 +104,21 @@ const PUBLISHED: Project[] = [
     featured: true,
   },
   {
+    id: 'samurai-keyboard',
+    title: 'Samurai Keyboard',
+    tagline: 'A 3D mechanical keyboard you can type on and hear.',
+    description:
+      'Click the 78 keys or use your own keyboard: each one moves, lights up and makes a sound. Eight lighting modes and three switch types, with every mesh, texture and key sound generated in code.',
+    year: '2026',
+    tags: ['Three.js', 'JavaScript', 'Web Audio'],
+    links: {
+      live: 'https://samurai3dkeyboard.pages.dev/',
+      code: 'https://github.com/sohail78692/Samurai-Keyboard',
+    },
+    image: '/projects/samurai-keyboard.jpg',
+    featured: true,
+  },
+  {
     id: 'portfolio',
     title: 'Interactive Portfolio',
     tagline: 'A single-screen portfolio with a mascot that watches you back.',
