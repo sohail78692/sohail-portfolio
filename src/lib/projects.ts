@@ -90,6 +90,20 @@ const PUBLISHED: Project[] = [
     featured: true,
   },
   {
+    id: 'railway-corporation',
+    title: 'Railway Corporation',
+    tagline: 'Build and run a 3D railway empire across a world of your own.',
+    description:
+      'Lay track, run passenger and cargo trains, link mines and factories, and balance demand and pricing across a living isometric 3D world. Includes cloud-saved companies, map overlays, research progression and online rankings, all free in the browser.',
+    year: '2026',
+    tags: ['WebGL', '3D Game', 'Full-Stack'],
+    links: {
+      live: 'https://railway-corporation.onrender.com/',
+    },
+    image: '/projects/railway-corporation.jpg',
+    featured: true,
+  },
+  {
     id: 'portfolio',
     title: 'Interactive Portfolio',
     tagline: 'A single-screen portfolio with a mascot that watches you back.',
