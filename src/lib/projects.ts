@@ -119,6 +119,20 @@ const PUBLISHED: Project[] = [
     featured: true,
   },
   {
+    id: 'nimblu',
+    title: 'Nimblu',
+    tagline: 'A glass Dock and menu bar for Windows 11.',
+    description:
+      'One menu bar for every app, quick search, an app grid, Control Center, widgets and wallpapers. Free, with no ads and no account, and quitting puts Windows back as it was.',
+    year: '2026',
+    tags: ['Windows', 'Desktop app'],
+    links: {
+      live: 'https://nimblu.pages.dev/',
+    },
+    image: '/projects/nimblu.jpg',
+    featured: true,
+  },
+  {
     id: 'portfolio',
     title: 'Interactive Portfolio',
     tagline: 'A single-screen portfolio with a mascot that watches you back.',
