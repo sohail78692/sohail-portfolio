@@ -133,6 +133,21 @@ const PUBLISHED: Project[] = [
     featured: true,
   },
   {
+    id: 'celestial-armillary-orb',
+    title: 'Celestial Armillary Orb',
+    tagline: 'A glowing pearl inside five turning rings, in 3D.',
+    description:
+      'Gold and obsidian rings nested like a real gimbal, each turning at its own speed around an iridescent pearl. Orbit it, zoom in or pause it. Everything is generated in code, in a single HTML file.',
+    year: '2026',
+    tags: ['Three.js', 'JavaScript', 'WebGL'],
+    links: {
+      live: 'https://sohail78692.github.io/Celestial-Armillary-Orb/',
+      code: 'https://github.com/sohail78692/Celestial-Armillary-Orb',
+    },
+    image: '/projects/celestial-armillary-orb.jpg',
+    featured: true,
+  },
+  {
     id: 'portfolio',
     title: 'Interactive Portfolio',
     tagline: 'A single-screen portfolio with a mascot that watches you back.',
