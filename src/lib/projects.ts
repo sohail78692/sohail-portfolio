@@ -148,6 +148,21 @@ const PUBLISHED: Project[] = [
     featured: true,
   },
   {
+    id: 'tourbillon-watch',
+    title: 'Tourbillon Watch',
+    tagline: 'A luxury 3D watch that keeps your real time.',
+    description:
+      'Real gears, a working Swiss lever escapement, a flying tourbillon and a minute repeater that chimes the time. Wind it, set it or take it apart. Every part is generated in code, with no 3D models.',
+    year: '2026',
+    tags: ['Three.js', 'JavaScript', 'Web Audio'],
+    links: {
+      live: 'https://sohail78692.github.io/tourbillon-watch/',
+      code: 'https://github.com/sohail78692/tourbillon-watch',
+    },
+    image: '/projects/tourbillon-watch.jpg',
+    featured: true,
+  },
+  {
     id: 'portfolio',
     title: 'Interactive Portfolio',
     tagline: 'A single-screen portfolio with a mascot that watches you back.',
