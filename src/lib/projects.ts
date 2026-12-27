@@ -45,6 +45,34 @@ const PUBLISHED: Project[] = [
     featured: true,
   },
   {
+    id: 'nimblu',
+    title: 'Nimblu',
+    tagline: 'A glass Dock and menu bar for Windows 11.',
+    description:
+      'One menu bar for every app, quick search, an app grid, Control Center, widgets and wallpapers. Free, with no ads and no account, and quitting puts Windows back as it was.',
+    year: '2026',
+    tags: ['Windows', 'Desktop app'],
+    links: {
+      live: 'https://nimblu.pages.dev/',
+    },
+    image: '/projects/nimblu.jpg',
+    featured: true,
+  },
+  {
+    id: 'railway-corporation',
+    title: 'Railway Corporation',
+    tagline: 'Build and run a 3D railway empire across a world of your own.',
+    description:
+      'Lay track, run passenger and cargo trains, link mines and factories, and balance demand and pricing across a living isometric 3D world. Includes cloud-saved companies, map overlays, research progression and online rankings, all free in the browser.',
+    year: '2026',
+    tags: ['WebGL', '3D Game', 'Full-Stack'],
+    links: {
+      live: 'https://railway-corporation.onrender.com/',
+    },
+    image: '/projects/railway-corporation.jpg',
+    featured: true,
+  },
+  {
     id: 'luminub',
     title: 'Luminub',
     tagline: 'A tiny desktop pet whose face shows how your battery is doing.',
@@ -90,20 +118,6 @@ const PUBLISHED: Project[] = [
     featured: true,
   },
   {
-    id: 'railway-corporation',
-    title: 'Railway Corporation',
-    tagline: 'Build and run a 3D railway empire across a world of your own.',
-    description:
-      'Lay track, run passenger and cargo trains, link mines and factories, and balance demand and pricing across a living isometric 3D world. Includes cloud-saved companies, map overlays, research progression and online rankings, all free in the browser.',
-    year: '2026',
-    tags: ['WebGL', '3D Game', 'Full-Stack'],
-    links: {
-      live: 'https://railway-corporation.onrender.com/',
-    },
-    image: '/projects/railway-corporation.jpg',
-    featured: true,
-  },
-  {
     id: 'samurai-keyboard',
     title: 'Samurai Keyboard',
     tagline: 'A 3D mechanical keyboard you can type on and hear.',
@@ -116,20 +130,6 @@ const PUBLISHED: Project[] = [
       code: 'https://github.com/sohail78692/Samurai-Keyboard',
     },
     image: '/projects/samurai-keyboard.jpg',
-    featured: true,
-  },
-  {
-    id: 'nimblu',
-    title: 'Nimblu',
-    tagline: 'A glass Dock and menu bar for Windows 11.',
-    description:
-      'One menu bar for every app, quick search, an app grid, Control Center, widgets and wallpapers. Free, with no ads and no account, and quitting puts Windows back as it was.',
-    year: '2026',
-    tags: ['Windows', 'Desktop app'],
-    links: {
-      live: 'https://nimblu.pages.dev/',
-    },
-    image: '/projects/nimblu.jpg',
     featured: true,
   },
   {
